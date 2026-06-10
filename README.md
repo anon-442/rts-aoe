@@ -22,6 +22,7 @@ A retro pixel-art real-time strategy game inspired by Age of Empires IV — pure
 | Select | Left click / drag a box |
 | Order (move, gather, attack, build) | Right click |
 | Pan camera | WASD / ZQSD / arrows / screen edges / middle drag |
+| Zoom | Mouse wheel (or + / -) |
 | Jump to Town Hall | H |
 | Set rally point | Select a building, right-click the ground |
 | Cancel / deselect | Esc |

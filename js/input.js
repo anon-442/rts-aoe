@@ -18,6 +18,7 @@ const Input = {
     window.addEventListener('mousemove', e => this.onMouseMove(e));
     window.addEventListener('mouseup', e => this.onMouseUp(e));
     canvas.addEventListener('contextmenu', e => e.preventDefault());
+    canvas.addEventListener('wheel', e => this.onWheel(e), { passive: false });
     window.addEventListener('keydown', e => this.onKeyDown(e));
     window.addEventListener('keyup', e => { this.keys[e.key.toLowerCase()] = false; });
     document.addEventListener('mouseleave', () => { this.mouse.inside = false; });
@@ -25,9 +26,34 @@ const Input = {
   },
 
   centerOn(wx, wy) {
-    const c = Renderer.canvas;
-    this.cam.x = (wx - wy) * (CFG.TILE_W / 2) - c.width / 2;
-    this.cam.y = (wx + wy) * (CFG.TILE_H / 2) - c.height / 2;
+    const c = Renderer.canvas, Z = Renderer.zoom;
+    this.cam.x = (wx - wy) * (CFG.TILE_W / 2) - c.width / Z / 2;
+    this.cam.y = (wx + wy) * (CFG.TILE_H / 2) - c.height / Z / 2;
+  },
+
+  // mouse-wheel zoom, anchored on the cursor
+  ZOOM_STEPS: [0.5, 0.65, 0.8, 1, 1.25, 1.6, 2],
+  setZoom(newZ, anchorX, anchorY) {
+    const oldZ = Renderer.zoom;
+    if (newZ === oldZ) return;
+    // keep the world point under the anchor fixed
+    this.cam.x += anchorX / oldZ - anchorX / newZ;
+    this.cam.y += anchorY / oldZ - anchorY / newZ;
+    Renderer.zoom = newZ;
+  },
+  stepZoom(dir, anchorX, anchorY) {
+    const steps = this.ZOOM_STEPS;
+    let i = 0;
+    for (let k = 1; k < steps.length; k++) {
+      if (Math.abs(steps[k] - Renderer.zoom) < Math.abs(steps[i] - Renderer.zoom)) i = k;
+    }
+    const ni = Math.max(0, Math.min(steps.length - 1, i + dir));
+    this.setZoom(steps[ni], anchorX, anchorY);
+  },
+  onWheel(e) {
+    if (!Game.started) return;
+    e.preventDefault();
+    this.stepZoom(e.deltaY < 0 ? 1 : -1, e.clientX, e.clientY);
   },
 
   selectedOwnUnits() {
@@ -75,8 +101,8 @@ const Input = {
     this.mouse.x = e.clientX; this.mouse.y = e.clientY;
     this.mouse.inside = true;
     if (this.midPan) {
-      this.cam.x -= e.clientX - this.midPan.x;
-      this.cam.y -= e.clientY - this.midPan.y;
+      this.cam.x -= (e.clientX - this.midPan.x) / Renderer.zoom;
+      this.cam.y -= (e.clientY - this.midPan.y) / Renderer.zoom;
       this.midPan = { x: e.clientX, y: e.clientY };
     }
     if (this.drag) {
@@ -99,9 +125,10 @@ const Input = {
     if (!d.shift) this.selection.clear();
 
     if (d.active) {
-      // box select own units
-      const x0 = Math.min(d.x0, d.x1), x1 = Math.max(d.x0, d.x1);
-      const y0 = Math.min(d.y0, d.y1), y1 = Math.max(d.y0, d.y1);
+      // box select own units (drag box is in screen px, world draws in zoomed px)
+      const Z = Renderer.zoom;
+      const x0 = Math.min(d.x0, d.x1) / Z, x1 = Math.max(d.x0, d.x1) / Z;
+      const y0 = Math.min(d.y0, d.y1) / Z, y1 = Math.max(d.y0, d.y1) / Z;
       for (const u of Game.units) {
         if (u.owner !== 0 || u.dead) continue;
         const s = Renderer.worldToScreen(u.x, u.y);
@@ -161,11 +188,17 @@ const Input = {
       const tc = Game.townCenter(0);
       if (tc) this.centerOn(tc.cx, tc.cy);
     }
+    if (k === '+' || k === '=') {
+      this.stepZoom(1, Renderer.canvas.width / 2, Renderer.canvas.height / 2);
+    }
+    if (k === '-') {
+      this.stepZoom(-1, Renderer.canvas.width / 2, Renderer.canvas.height / 2);
+    }
   },
 
   update(dt) {
     if (!Game.started) return;
-    const speed = 650 * dt;
+    const speed = 650 * dt / Renderer.zoom; // constant perceived pan speed
     const c = Renderer.canvas;
     const m = this.mouse;
     const EDGE = 24;
@@ -182,12 +215,13 @@ const Input = {
       if (m.y > c.height - EDGE) this.cam.y += speed;
     }
 
-    // clamp to the world
+    // clamp to the world (viewport size in world px depends on zoom)
     const N = GameMap.size;
     const half = N * CFG.TILE_W / 2;
     const worldH = N * CFG.TILE_H;
-    this.cam.x = Math.max(-half - c.width / 2, Math.min(half - c.width / 2, this.cam.x));
-    this.cam.y = Math.max(-c.height / 3, Math.min(worldH - c.height / 2, this.cam.y));
+    const vw = c.width / Renderer.zoom, vh = c.height / Renderer.zoom;
+    this.cam.x = Math.max(-half - vw / 2, Math.min(half - vw / 2, this.cam.x));
+    this.cam.y = Math.max(-vh / 3, Math.min(worldH - vh / 2, this.cam.y));
   },
 
   startPlacement(key) {

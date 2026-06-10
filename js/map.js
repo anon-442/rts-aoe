@@ -20,12 +20,24 @@ const GameMap = {
   generate() {
     const N = this.size;
     this.terrainVariant = new Uint8Array(N * N);
+    this.decor = new Uint8Array(N * N);   // 0 none, 1 flowers, 2 grass tuft, 3 pebbles
     this.blocked = new Uint8Array(N * N);
     this.resources = [];
     this.resGrid = new Array(N * N);
     let nextId = 1;
 
-    for (let i = 0; i < N * N; i++) this.terrainVariant[i] = (Math.random() * 3) | 0;
+    // pseudo-noise shading: large light/dark grass patches instead of uniform green
+    for (let y = 0; y < N; y++) {
+      for (let x = 0; x < N; x++) {
+        const n = Math.sin(x * 0.31 + 1.7) + Math.cos(y * 0.27 + 0.5) +
+                  Math.sin((x + y) * 0.13) + Math.sin(x * 0.71 + y * 0.53) * 0.5;
+        let shade = Math.round((n + 3) / 6 * 3 + (Math.random() - 0.5) * 0.7);
+        shade = Math.max(0, Math.min(3, shade));
+        this.terrainVariant[this.idx(x, y)] = shade * 2 + ((Math.random() * 2) | 0); // 0..7
+        const r = Math.random();
+        this.decor[this.idx(x, y)] = r < 0.045 ? 1 : r < 0.10 ? 2 : r < 0.13 ? 3 : 0;
+      }
+    }
 
     const mirror = (x, y) => ({ x: N - 1 - x, y: N - 1 - y });
 

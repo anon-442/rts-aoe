@@ -63,7 +63,8 @@ const UI = {
     const sel = [...Input.selection].filter(e => !e.dead);
     if (sel.length === 0) {
       info.innerHTML = '<div class="hint">Select units with left click / drag.<br>' +
-        'Right click to move, gather, attack.<br>Keys: WASD/arrows pan, H = Town Hall, P = pause.</div>';
+        'Right click to move, gather, attack.<br>Mouse wheel = zoom.<br>' +
+        'Keys: WASD/arrows pan, H = Town Hall, P = pause.</div>';
       return;
     }
 

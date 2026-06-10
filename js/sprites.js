@@ -182,32 +182,88 @@ const Sprites = (() => {
   }
 
   // ---------------- Terrain tiles ----------------
-  // A 64x32 diamond. variant 0..2
+  // A 64x32 diamond. variant 0..7 = 4 shades x 2 jitter patterns
+  const GRASS_SHADES = [
+    ['#3f7430', '#356428', '#4d8a3c'],   // dark patch
+    ['#488138', '#3a7030', '#579645'],
+    ['#508c3e', '#427a34', '#62a44e'],
+    ['#5a9846', '#4a863a', '#6fae52'],   // light patch
+  ];
   function grassTile(variant) {
     const ck = 'grass' + variant;
     if (cache[ck]) return cache[ck];
+    const [base, dark, light] = GRASS_SHADES[variant >> 1];
     const c = mkCanvas(CFG.TILE_W, CFG.TILE_H);
     const ctx = c.getContext('2d');
     diamondPath(ctx, 0, 0, CFG.TILE_W, CFG.TILE_H);
-    ctx.fillStyle = variant === 0 ? '#4e8a3c' : (variant === 1 ? '#538f40' : '#4a8439');
+    ctx.fillStyle = base;
     ctx.fill();
     ctx.save();
     diamondPath(ctx, 0, 0, CFG.TILE_W, CFG.TILE_H);
     ctx.clip();
-    // dithered speckles, deterministic per variant
+    // strong dithering + short grass blades, deterministic per variant
     let seed = 7 + variant * 131;
     const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    ctx.fillStyle = 'rgba(255,255,200,0.10)';
-    for (let i = 0; i < 26; i++) ctx.fillRect((rnd() * 62 | 0), (rnd() * 30 | 0), 2, 2);
-    ctx.fillStyle = 'rgba(0,40,0,0.16)';
-    for (let i = 0; i < 22; i++) ctx.fillRect((rnd() * 62 | 0), (rnd() * 30 | 0), 2, 2);
+    ctx.fillStyle = light;
+    for (let i = 0; i < 30; i++) ctx.fillRect((rnd() * 62 | 0) & ~1, (rnd() * 30 | 0) & ~1, 2, 2);
+    ctx.fillStyle = dark;
+    for (let i = 0; i < 26; i++) ctx.fillRect((rnd() * 62 | 0) & ~1, (rnd() * 30 | 0) & ~1, 2, 2);
+    for (let i = 0; i < 7; i++) ctx.fillRect((rnd() * 60 | 0) & ~1, (rnd() * 26 | 0) & ~1, 2, 4); // blades
     ctx.restore();
-    // subtle edge
-    diamondPath(ctx, 0, 0, CFG.TILE_W, CFG.TILE_H);
-    ctx.strokeStyle = 'rgba(0,0,0,0.08)';
+    // micro-relief: light NW edge, dark SE edge
+    ctx.strokeStyle = 'rgba(255,255,220,0.10)';
+    ctx.beginPath();
+    ctx.moveTo(1, CFG.TILE_H / 2); ctx.lineTo(CFG.TILE_W / 2, 1);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(0,0,20,0.22)';
+    ctx.beginPath();
+    ctx.moveTo(CFG.TILE_W - 1, CFG.TILE_H / 2); ctx.lineTo(CFG.TILE_W / 2, CFG.TILE_H - 1);
     ctx.stroke();
     cache[ck] = c;
     return c;
+  }
+
+  // small ground decorations scattered on tiles
+  function decal(kind) {
+    const ck = 'dec' + kind;
+    if (cache[ck]) return cache[ck];
+    const c = mkCanvas(28, 14);
+    const p = chunk(c.getContext('2d'));
+    if (kind === 1) {        // flowers
+      p(2, 3, 1, 1, '#e8e4d8'); p(3, 2, 1, 1, '#e8c84a');
+      p(9, 4, 1, 1, '#e89ab0'); p(10, 3, 1, 1, '#e8e4d8');
+      p(6, 5, 1, 1, '#e8c84a');
+    } else if (kind === 2) { // grass tuft
+      p(3, 3, 1, 3, '#2e5c24'); p(5, 2, 1, 4, '#356428');
+      p(7, 3, 1, 3, '#2e5c24'); p(4, 5, 4, 1, '#2e5c24');
+    } else {                 // pebbles
+      p(3, 4, 3, 2, '#8a8f98'); p(4, 3, 2, 1, '#9aa3ad');
+      p(8, 5, 2, 1, '#7a8088'); p(3, 6, 4, 1, 'rgba(0,0,0,0.25)');
+    }
+    cache[ck] = c;
+    return c;
+  }
+
+  // 1px dark outline around a sprite's silhouette (pseudo-depth pop)
+  function outline(src) {
+    const w = src.width, h = src.height;
+    const out = mkCanvas(w, h);
+    const octx = out.getContext('2d');
+    const d = src.getContext('2d').getImageData(0, 0, w, h).data;
+    octx.fillStyle = '#14101c';
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        if (d[(y * w + x) * 4 + 3] > 0) continue; // opaque already
+        const solid =
+          (x > 0 && d[(y * w + x - 1) * 4 + 3] > 0) ||
+          (x < w - 1 && d[(y * w + x + 1) * 4 + 3] > 0) ||
+          (y > 0 && d[((y - 1) * w + x) * 4 + 3] > 0) ||
+          (y < h - 1 && d[((y + 1) * w + x) * 4 + 3] > 0);
+        if (solid) octx.fillRect(x, y, 1, 1);
+      }
+    }
+    octx.drawImage(src, 0, 0);
+    return out;
   }
 
   function diamondPath(ctx, x, y, w, h) {
@@ -536,6 +592,8 @@ const Sprites = (() => {
       out = { img: c, ax: 52, ay: 60, flagX: 8, flagY: 14 };
     }
 
+    // crisp silhouette outline on standing buildings (farms stay flat)
+    if (out && !out.flat) out.img = outline(out.img);
     cache[ck] = out;
     return out;
   }
@@ -563,5 +621,5 @@ const Sprites = (() => {
     return c;
   }
 
-  return { unit, flag, grassTile, tree, stump, goldMine, berryBush, building, icon, diamondPath, PX };
+  return { unit, flag, grassTile, decal, tree, stump, goldMine, berryBush, building, icon, diamondPath, PX };
 })();

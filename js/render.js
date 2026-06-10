@@ -7,6 +7,7 @@
 const Renderer = {
   canvas: null,
   ctx: null,
+  zoom: 1,          // camera zoom (0.5 .. 2, mouse wheel)
   clock: 0,         // visual animation clock (keeps running while paused)
   _lastNow: 0,
   puffs: [],        // chimney smoke particles
@@ -26,8 +27,8 @@ const Renderer = {
     };
   },
   screenToWorld(sx, sy) {
-    const a = (sx + Input.cam.x) / (CFG.TILE_W / 2);
-    const b = (sy + Input.cam.y) / (CFG.TILE_H / 2);
+    const a = (sx / this.zoom + Input.cam.x) / (CFG.TILE_W / 2);
+    const b = (sy / this.zoom + Input.cam.y) / (CFG.TILE_H / 2);
     return { x: (a + b) / 2, y: (b - a) / 2 };
   },
 
@@ -38,18 +39,26 @@ const Renderer = {
     this.clock += dtR;
 
     const ctx = this.ctx, W = this.canvas.width, H = this.canvas.height;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.imageSmoothingEnabled = false;
     ctx.fillStyle = '#0c0c14';
     ctx.fillRect(0, 0, W, H);
     if (!Game.started) return;
 
-    this.drawTerrain(W, H);
-    this.drawEntities(W, H);
+    // world pass, scaled by the camera zoom
+    const Z = this.zoom;
+    ctx.setTransform(Z, 0, 0, Z, 0, 0);
+    this.drawTerrain(W / Z, H / Z);
+    this.drawEntities(W / Z, H / Z);
     this.drawFx();
     this.drawSmoke(dtR);
     this.drawProjectiles();
     this.drawPlacementGhost();
+
+    // screen-space pass
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
     this.drawDragBox();
+    this.drawVignette(W, H);
   },
 
   drawTerrain(W, H) {
@@ -60,8 +69,37 @@ const Renderer = {
         const fog = Game.fog[y * N + x];
         if (fog === 0) continue; // unexplored = void
         const s = this.worldToScreen(x, y); // top corner of the diamond
-        if (s.x < -tw || s.x > W || s.y < -th * 2 || s.y > H + th) continue;
+        if (s.x < -tw || s.x > W || s.y < -th * 2 - 30 || s.y > H + th + 30) continue;
         ctx.drawImage(Sprites.grassTile(GameMap.terrainVariant[y * N + x]), s.x - tw / 2, s.y);
+        // earth cliffs on the map's south edges: the world becomes a floating slab
+        if (y === N - 1) {
+          ctx.fillStyle = '#4c3522';
+          ctx.beginPath();
+          ctx.moveTo(s.x - tw / 2, s.y + th / 2);
+          ctx.lineTo(s.x, s.y + th);
+          ctx.lineTo(s.x, s.y + th + 24);
+          ctx.lineTo(s.x - tw / 2, s.y + th / 2 + 24);
+          ctx.closePath(); ctx.fill();
+          ctx.fillStyle = '#3a281a';
+          ctx.fillRect(s.x - tw / 2, s.y + th / 2 + 14, 2, 8);
+          ctx.fillRect(s.x - tw / 4, s.y + th * 0.75 + 10, 2, 10);
+        }
+        if (x === N - 1) {
+          ctx.fillStyle = '#5c422c';
+          ctx.beginPath();
+          ctx.moveTo(s.x, s.y + th);
+          ctx.lineTo(s.x + tw / 2, s.y + th / 2);
+          ctx.lineTo(s.x + tw / 2, s.y + th / 2 + 24);
+          ctx.lineTo(s.x, s.y + th + 24);
+          ctx.closePath(); ctx.fill();
+          ctx.fillStyle = '#46311f';
+          ctx.fillRect(s.x + tw / 4, s.y + th * 0.75 + 10, 2, 10);
+        }
+        // ground decoration (skip tiles occupied by resources/buildings)
+        const dec = GameMap.decor[y * N + x];
+        if (dec && !GameMap.blocked[y * N + x]) {
+          ctx.drawImage(Sprites.decal(dec), s.x - 12, s.y + 8);
+        }
         if (fog === 1) {
           ctx.globalAlpha = 0.45;
           ctx.fillStyle = '#06060c';
@@ -418,5 +456,21 @@ const Renderer = {
     ctx.lineWidth = 1;
     ctx.strokeRect(Math.min(d.x0, d.x1), Math.min(d.y0, d.y1),
       Math.abs(d.x1 - d.x0), Math.abs(d.y1 - d.y0));
+  },
+
+  // subtle dark corners pull the eye to the center of the action
+  drawVignette(W, H) {
+    if (!this._vig || this._vigW !== W || this._vigH !== H) {
+      this._vigW = W; this._vigH = H;
+      this._vig = document.createElement('canvas');
+      this._vig.width = W; this._vig.height = H;
+      const vctx = this._vig.getContext('2d');
+      const g = vctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.45, W / 2, H / 2, Math.max(W, H) * 0.75);
+      g.addColorStop(0, 'rgba(0,0,12,0)');
+      g.addColorStop(1, 'rgba(0,0,12,0.34)');
+      vctx.fillStyle = g;
+      vctx.fillRect(0, 0, W, H);
+    }
+    this.ctx.drawImage(this._vig, 0, 0);
   },
 };
