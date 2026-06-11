@@ -25,8 +25,8 @@ const Game = {
     const botCiv = civKeys[(Math.random() * civKeys.length) | 0];
 
     this.players = [
-      { civ: playerCiv, res: Object.assign({}, CFG.START_RES), gatherMult: 1, isBot: false },
-      { civ: botCiv, res: Object.assign({}, CFG.START_RES), gatherMult: diff.gatherMult, isBot: true },
+      { civ: playerCiv, res: Object.assign({}, CFG.START_RES), gatherMult: 1, isBot: false, rally: null },
+      { civ: botCiv, res: Object.assign({}, CFG.START_RES), gatherMult: diff.gatherMult, isBot: true, rally: null },
     ];
     this.players[1].res.food += diff.bonusRes;
     this.players[1].res.wood += diff.bonusRes;

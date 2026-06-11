@@ -160,8 +160,14 @@ const Input = {
     // rally point for a selected production building
     const b = this.selectedOwnBuilding();
     if (b && b.def.trains) {
-      b.rally = { x: w.x, y: w.y };
-      UI.toast('Rally point set');
+      if (b.key === 'towncenter') {
+        b.rally = { x: w.x, y: w.y };
+        UI.toast('Villager rally point set');
+      } else {
+        // one shared rally for ALL military production
+        Game.players[0].rally = { x: w.x, y: w.y };
+        UI.toast('Army rally point set (all military buildings)');
+      }
     }
   },
 

@@ -123,6 +123,11 @@ const Renderer = {
       const s = this.worldToScreen(b.x, b.y);
       ctx.globalAlpha = b.done ? 1 : 0.55;
       ctx.drawImage(spr.img, s.x - spr.ax, s.y);
+      // crops at 4 growth stages over the 24s cycle
+      if (b.done) {
+        const stage = Math.min(3, (b.growT / 6) | 0);
+        if (stage > 0) ctx.drawImage(Sprites.crops(stage), s.x - spr.ax, s.y);
+      }
       ctx.globalAlpha = 1;
       if (Input.selection.has(b)) this.drawFootprint(b, '#7af07a');
       if (!b.done || b.hp < b.maxHp || Input.selection.has(b)) this.drawBuildingBar(b, s.x, s.y + 6);
@@ -253,11 +258,15 @@ const Renderer = {
     } else if (b.hp < b.maxHp || Input.selection.has(b)) {
       this.drawBuildingBar(b, s.x, s.y + 8);
     }
-    // rally flag
-    if (Input.selection.has(b) && b.rally && b.owner === 0) {
-      const rs = this.worldToScreen(b.rally.x, b.rally.y);
-      ctx.fillStyle = '#3a3a4a'; ctx.fillRect(rs.x, rs.y - 14, 2, 14);
-      ctx.fillStyle = TEAM_COLORS[0].main; ctx.fillRect(rs.x + 2, rs.y - 14, 8, 5);
+    // rally flag: Town Hall has its own (villagers), troops share one
+    if (Input.selection.has(b) && b.owner === 0 && b.def.trains) {
+      const rally = b.key === 'towncenter' ? b.rally : Game.players[0].rally;
+      if (rally) {
+        const rs = this.worldToScreen(rally.x, rally.y);
+        ctx.fillStyle = '#3a3a4a'; ctx.fillRect(rs.x, rs.y - 14, 2, 14);
+        ctx.fillStyle = TEAM_COLORS[0].main; ctx.fillRect(rs.x + 2, rs.y - 14, 8, 5);
+        ctx.fillStyle = TEAM_COLORS[0].dark; ctx.fillRect(rs.x + 2, rs.y - 10, 6, 1);
+      }
     }
   },
 

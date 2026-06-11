@@ -282,6 +282,41 @@ const Sprites = (() => {
     return c;
   }
 
+  // crop overlay for farms: stage 1 sprouts, 2 young plants, 3 golden wheat
+  function crops(stage) {
+    const ck = 'crops' + stage;
+    if (cache[ck]) return cache[ck];
+    const c = mkCanvas(128, 64);
+    const ctx = c.getContext('2d');
+    ctx.save();
+    diamondPath(ctx, 4, 2, 120, 60);
+    ctx.clip();
+    let seed = 41 + stage * 97;
+    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < 84; i++) {
+      const x = (8 + rnd() * 110 | 0) & ~1, y = (4 + rnd() * 52 | 0) & ~1;
+      if (stage === 1) {
+        ctx.fillStyle = '#5aa040';
+        ctx.fillRect(x, y + 4, 2, 2);
+      } else if (stage === 2) {
+        ctx.fillStyle = '#3d8a36';
+        ctx.fillRect(x, y + 1, 2, 5);
+        ctx.fillStyle = '#56a648';
+        ctx.fillRect(x, y + 1, 2, 2);
+      } else {
+        ctx.fillStyle = '#b08f1e';
+        ctx.fillRect(x, y + 2, 2, 5);
+        ctx.fillStyle = '#e8c84a';
+        ctx.fillRect(x - 2, y, 4, 3);
+        ctx.fillStyle = '#f0da7a';
+        ctx.fillRect(x, y, 2, 2);
+      }
+    }
+    ctx.restore();
+    cache[ck] = c;
+    return c;
+  }
+
   // small ground decorations scattered on tiles
   function decal(kind) {
     const ck = 'dec' + kind;
@@ -680,5 +715,5 @@ const Sprites = (() => {
     return c;
   }
 
-  return { unit, flag, grassTile, waterTile, mountain, decal, tree, stump, goldMine, berryBush, building, icon, diamondPath, PX };
+  return { unit, flag, grassTile, waterTile, mountain, decal, crops, tree, stump, goldMine, berryBush, building, icon, diamondPath, PX };
 })();

@@ -146,7 +146,9 @@ const UI = {
         }
         const rallyHint = document.createElement('div');
         rallyHint.className = 'hint dim';
-        rallyHint.textContent = 'Right-click ground to set rally point';
+        rallyHint.textContent = bld.key === 'towncenter'
+          ? 'Right-click ground to set the villager rally point'
+          : 'Right-click ground to set the army rally point (shared by all military buildings)';
         info.appendChild(rallyHint);
       }
 

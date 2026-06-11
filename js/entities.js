@@ -313,6 +313,7 @@ class Building {
     this.scanT = 0;
     this.worker = null;     // farm worker
     this.foodT = 0;
+    this.growT = 0;         // crop growth cycle (visual)
     this._builders = 0;
     this.dead = false;
     // farms are flat fields: units walk on them to work
@@ -341,6 +342,15 @@ class Building {
     }
     this._builders = 0;
 
+    // crops grow while a villager actually works the farm
+    if (this.def.farmRate && this.worker && !this.worker.dead && this.worker.state === 'farm') {
+      this.growT += dt;
+      if (this.growT >= 24) { // harvest — the cycle starts over
+        this.growT = 0;
+        Game.addFx('gold', this.cx, this.cy, 0.6);
+      }
+    }
+
     // training queue
     if (this.queue.length > 0) {
       const key = this.queue[0];
@@ -353,7 +363,10 @@ class Building {
           const spot = GameMap.findFreeTile(this.x + this.size, this.y + this.size, 6);
           if (spot) {
             const u = Game.addUnit(this.owner, key, spot.x + 0.5, spot.y + 0.5);
-            if (this.rally) dispatchCommand([u], this.rally.x, this.rally.y);
+            // villagers follow the Town Hall's own rally; all troops share
+            // one army rally point per player
+            const rally = this.key === 'towncenter' ? this.rally : Game.players[this.owner].rally;
+            if (rally) dispatchCommand([u], rally.x, rally.y);
           }
         }
         // if pop-capped, wait (trainT stays at max)
