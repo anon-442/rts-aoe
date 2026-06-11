@@ -546,12 +546,20 @@ function entityAt(wx, wy, ownerFilter) {
 }
 
 // Right-click style contextual command for a group of units.
-function dispatchCommand(units, wx, wy) {
+// `picked` (optional) is a sprite-accurate hit from Renderer.pickEntity —
+// it wins over tile-based resolution so clicking foliage/rooftops works.
+function dispatchCommand(units, wx, wy, picked) {
   if (units.length === 0) return;
   const owner = units[0].owner;
-  const enemy = entityAt(wx, wy, 1 - owner);
-  const own = enemy ? null : entityAt(wx, wy, owner);
-  const res = enemy || own ? null : GameMap.resourceAt(wx | 0, wy | 0);
+  let enemy = entityAt(wx, wy, 1 - owner);
+  let own = enemy ? null : entityAt(wx, wy, owner);
+  let res = enemy || own ? null : GameMap.resourceAt(wx | 0, wy | 0);
+  if (picked) {
+    if (picked.kind === 'resource') { res = picked.e; enemy = null; own = null; }
+    else if (picked.e.owner === owner) {
+      if (picked.kind === 'building') { own = picked.e; enemy = null; res = null; }
+    } else { enemy = picked.e; own = null; res = null; }
+  }
 
   let i = 0;
   for (const u of units) {

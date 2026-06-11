@@ -140,16 +140,9 @@ const Input = {
         for (const u of sel) if (!u.isMilitary) this.selection.delete(u);
       }
     } else {
-      // single click select (own or enemy, units or buildings)
-      const w = Renderer.screenToWorld(e.clientX, e.clientY);
-      const ent = entityAt(w.x, w.y, 0) || entityAt(w.x, w.y, 1);
-      if (ent) {
-        if (ent.owner !== 0 && ent instanceof Unit && Game.fogAt(ent.x, ent.y) !== 2) {
-          // can't select what we can't see
-        } else {
-          this.selection.add(ent);
-        }
-      }
+      // single click select: sprite-accurate pick (own or enemy, units or buildings)
+      const picked = Renderer.pickEntity(e.clientX, e.clientY);
+      if (picked && picked.kind !== 'resource') this.selection.add(picked.e);
     }
     UI.refreshPanel();
   },
@@ -161,7 +154,7 @@ const Input = {
 
     const units = this.selectedOwnUnits();
     if (units.length > 0) {
-      dispatchCommand(units, w.x, w.y);
+      dispatchCommand(units, w.x, w.y, Renderer.pickEntity(e.clientX, e.clientY));
       return;
     }
     // rally point for a selected production building

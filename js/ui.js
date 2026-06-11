@@ -192,9 +192,15 @@ const UI = {
       for (let x = 0; x < N; x++) {
         const fog = Game.fog[y * N + x];
         if (fog === 0) continue;
-        mm.fillStyle = fog === 2 ? '#3d6e30' : '#26421f';
+        if (GameMap.water[y * N + x]) mm.fillStyle = fog === 2 ? '#2a5a8c' : '#1c3a5c';
+        else mm.fillStyle = fog === 2 ? '#3d6e30' : '#26421f';
         mm.fillRect(x * S, y * S, S, S);
       }
+    }
+    for (const mt of GameMap.mountains) {
+      if (Game.fogAt(mt.x, mt.y) === 0) continue;
+      mm.fillStyle = '#8a8f98';
+      mm.fillRect(mt.x * S, mt.y * S, S, S);
     }
     for (const r of GameMap.resources) {
       if (Game.fogAt(r.x, r.y) === 0) continue;

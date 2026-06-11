@@ -8,11 +8,11 @@ const CFG = {
   TILE_H: 32,          // on-screen tile height (px)
   MAP_SIZE: 48,        // map is MAP_SIZE x MAP_SIZE tiles
   POP_CAP: 60,
-  START_RES: { food: 200, wood: 200, gold: 100 },
+  START_RES: { food: 250, wood: 250, gold: 100 },
   START_VILLAGERS: 3,
   FOG_REFRESH: 0.25,   // seconds between fog recomputes
   AGGRO_SCAN: 0.35,    // seconds between idle-unit target scans
-  CARRY_CAP: 10,       // resources a villager carries
+  CARRY_CAP: 15,       // resources a villager carries
   MAX_BUILDERS: 3,     // construction speed caps at 3 villagers
 };
 
@@ -26,30 +26,30 @@ const TEAM_COLORS = [
 const UNITS = {
   villager: {
     name: 'Villager', cost: { food: 50 }, hp: 30, atk: 2, range: 0.9,
-    rate: 1.2, speed: 2.0, sight: 5, pop: 1, trainTime: 7,
-    radius: 0.28, isVillager: true, gatherRate: 1.0,
+    rate: 1.2, speed: 2.3, sight: 5, pop: 1, trainTime: 5,
+    radius: 0.28, isVillager: true, gatherRate: 1.8,
   },
   infantry: {
     name: 'Man-at-Arms', cost: { food: 60, gold: 20 }, hp: 95, atk: 9, range: 0.9,
-    rate: 1.3, speed: 2.0, sight: 6, pop: 1, trainTime: 10, radius: 0.3,
+    rate: 1.3, speed: 2.2, sight: 6, pop: 1, trainTime: 8, radius: 0.3,
   },
   archer: {
     name: 'Archer', cost: { food: 40, wood: 40 }, hp: 45, atk: 7, range: 5,
-    rate: 1.5, speed: 2.1, sight: 7, pop: 1, trainTime: 10,
+    rate: 1.5, speed: 2.3, sight: 7, pop: 1, trainTime: 8,
     radius: 0.28, projectile: 'arrow',
   },
   knight: {
     name: 'Knight', cost: { food: 90, gold: 70 }, hp: 150, atk: 13, range: 1.0,
-    rate: 1.4, speed: 3.2, sight: 6, pop: 2, trainTime: 14, radius: 0.36,
+    rate: 1.4, speed: 3.4, sight: 6, pop: 2, trainTime: 11, radius: 0.36,
   },
   ram: {
     name: 'Battering Ram', cost: { wood: 120, gold: 30 }, hp: 220, atk: 45, range: 1.0,
-    rate: 2.5, speed: 1.1, sight: 4, pop: 2, trainTime: 16, radius: 0.42,
+    rate: 2.5, speed: 1.3, sight: 4, pop: 2, trainTime: 13, radius: 0.42,
     buildingsOnly: true, pierceResist: 0.85, // takes only 15% damage from arrows
   },
   catapult: {
     name: 'Catapult', cost: { wood: 120, gold: 120 }, hp: 70, atk: 22, range: 7,
-    rate: 4.0, speed: 1.0, sight: 8, pop: 3, trainTime: 20, radius: 0.4,
+    rate: 4.0, speed: 1.15, sight: 8, pop: 3, trainTime: 16, radius: 0.4,
     projectile: 'stone', aoe: 1.1,
   },
 };
@@ -76,27 +76,27 @@ const BUILDINGS = {
     attack: { dmg: 6, range: 7, rate: 1.6 },
   },
   barracks: {
-    name: 'Barracks', size: 2, hp: 800, cost: { wood: 150 }, buildTime: 25,
+    name: 'Barracks', size: 2, hp: 800, cost: { wood: 150 }, buildTime: 18,
     trains: ['infantry', 'archer'], sight: 5,
   },
   stable: {
-    name: 'Stable', size: 2, hp: 800, cost: { wood: 175 }, buildTime: 28,
+    name: 'Stable', size: 2, hp: 800, cost: { wood: 175 }, buildTime: 20,
     trains: ['knight'], sight: 5,
   },
   workshop: {
-    name: 'Siege Workshop', size: 2, hp: 900, cost: { wood: 200, gold: 50 }, buildTime: 30,
+    name: 'Siege Workshop', size: 2, hp: 900, cost: { wood: 200, gold: 50 }, buildTime: 22,
     trains: ['ram', 'catapult'], sight: 5,
   },
   farm: {
-    name: 'Farm', size: 2, hp: 150, cost: { wood: 60 }, buildTime: 8,
-    farmRate: 0.8, sight: 3, // food/sec while a villager works it
+    name: 'Farm', size: 2, hp: 150, cost: { wood: 60 }, buildTime: 6,
+    farmRate: 1.3, sight: 3, // food/sec while a villager works it
   },
   tower: {
-    name: 'Defense Tower', size: 1, hp: 550, cost: { wood: 100, gold: 25 }, buildTime: 20,
+    name: 'Defense Tower', size: 1, hp: 550, cost: { wood: 100, gold: 25 }, buildTime: 15,
     attack: { dmg: 9, range: 7.5, rate: 1.4 }, sight: 9,
   },
   market: {
-    name: 'Market', size: 2, hp: 600, cost: { wood: 125 }, buildTime: 22,
+    name: 'Market', size: 2, hp: 600, cost: { wood: 125 }, buildTime: 16,
     market: true, sight: 5,
   },
 };

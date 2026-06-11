@@ -70,7 +70,13 @@ const Renderer = {
         if (fog === 0) continue; // unexplored = void
         const s = this.worldToScreen(x, y); // top corner of the diamond
         if (s.x < -tw || s.x > W || s.y < -th * 2 - 30 || s.y > H + th + 30) continue;
-        ctx.drawImage(Sprites.grassTile(GameMap.terrainVariant[y * N + x]), s.x - tw / 2, s.y);
+        if (GameMap.water[y * N + x]) {
+          // animated shimmer: cycle frames, offset per tile
+          const wf = (((this.clock * 1.6) | 0) + x * 3 + y * 5) % 3;
+          ctx.drawImage(Sprites.waterTile(wf), s.x - tw / 2, s.y);
+        } else {
+          ctx.drawImage(Sprites.grassTile(GameMap.terrainVariant[y * N + x]), s.x - tw / 2, s.y);
+        }
         // earth cliffs on the map's south edges: the world becomes a floating slab
         if (y === N - 1) {
           ctx.fillStyle = '#4c3522';
@@ -146,6 +152,10 @@ const Renderer = {
       if (Game.fogAt(r.x, r.y) === 0) continue;
       items.push({ depth: r.x + r.y + 1, kind: 'res', e: r });
     }
+    for (const mt of GameMap.mountains) {
+      if (Game.fogAt(mt.x, mt.y) === 0) continue;
+      items.push({ depth: mt.x + mt.y + 1, kind: 'mtn', e: mt });
+    }
     for (const b of Game.buildings) {
       if (b.key === 'farm') continue;
       if (b.owner !== 0 && !this.buildingExplored(b)) continue;
@@ -160,6 +170,7 @@ const Renderer = {
     for (const it of items) {
       if (it.kind === 'res') this.drawResource(it.e);
       else if (it.kind === 'bld') this.drawBuilding(it.e);
+      else if (it.kind === 'mtn') this.drawMountain(it.e);
       else this.drawUnit(it.e);
     }
 
@@ -198,6 +209,12 @@ const Renderer = {
       this.shadow(s.x, s.y + 1, 15, 5, 0.22);
       ctx.drawImage(Sprites.berryBush(), s.x - 20, s.y - 22);
     }
+  },
+
+  drawMountain(mt) {
+    const s = this.worldToScreen(mt.x + 0.5, mt.y + 0.5);
+    this.shadow(s.x + 2, s.y + 2, 20, 8, 0.3);
+    this.ctx.drawImage(Sprites.mountain((mt.x + mt.y) % 2), s.x - 28, s.y - 54);
   },
 
   drawBuilding(b) {
@@ -282,6 +299,53 @@ const Renderer = {
     if (u.hp < u.stat.hp || Input.selection.has(u)) {
       this.drawBar(s.x, s.y - img.height - 2, 26, u.hp / u.stat.hp, this.hpColor(u.hp / u.stat.hp));
     }
+  },
+
+  // What did the player actually click? Tests full sprite rectangles in
+  // screen space (so clicking a tree's foliage or a tower's top works),
+  // front-most drawn entity wins.
+  pickEntity(mx, my) {
+    const Z = this.zoom;
+    const vx = mx / Z, vy = my / Z;
+    const hits = [];
+    const test = (rx, ry, rw, rh) => vx >= rx && vx <= rx + rw && vy >= ry && vy <= ry + rh;
+
+    for (const u of Game.units) {
+      if (u.dead) continue;
+      if (u.owner !== 0 && Game.fogAt(u.x, u.y) !== 2) continue;
+      const s = this.worldToScreen(u.x, u.y);
+      const img = Sprites.unit(u.key, u.owner, false, 0);
+      if (test(s.x - img.width / 2, s.y - img.height + 4, img.width, img.height + 4)) {
+        hits.push({ kind: 'unit', e: u, depth: u.x + u.y + 100 }); // units beat scenery
+      }
+    }
+    for (const b of Game.buildings) {
+      if (b.dead) continue;
+      if (b.owner !== 0 && !this.buildingExplored(b)) continue;
+      const spr = Sprites.building(b.key, b.owner);
+      let rx, ry;
+      if (spr.flat) {
+        const s = this.worldToScreen(b.x, b.y);
+        rx = s.x - spr.ax; ry = s.y;
+      } else {
+        const s = this.worldToScreen(b.cx, b.cy);
+        rx = s.x - spr.ax; ry = s.y - spr.ay;
+      }
+      if (test(rx, ry, spr.img.width, spr.img.height)) {
+        hits.push({ kind: 'building', e: b, depth: b.x + b.y + 2 * b.size - 1 });
+      }
+    }
+    for (const r of GameMap.resources) {
+      if (Game.fogAt(r.x, r.y) === 0) continue;
+      const s = this.worldToScreen(r.x + 0.5, r.y + 0.5);
+      const ok = r.type === 'tree' ? test(s.x - 22, s.y - 52, 44, 56)
+        : r.type === 'gold' ? test(s.x - 26, s.y - 24, 52, 34)
+        : test(s.x - 20, s.y - 22, 40, 28);
+      if (ok) hits.push({ kind: 'resource', e: r, depth: r.x + r.y + 1 });
+    }
+    if (hits.length === 0) return null;
+    hits.sort((a, b) => b.depth - a.depth);
+    return hits[0];
   },
 
   hpColor(f) { return f > 0.6 ? '#5ad05a' : f > 0.3 ? '#e8c84a' : '#d8483a'; },

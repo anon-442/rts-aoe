@@ -37,7 +37,15 @@ const Game = {
     this.nextId = 1; this.time = 0; this.over = false; this.winner = -1;
     this.paused = false;
 
-    GameMap.generate();
+    // regenerate until the two bases can reach each other (lakes/mountains
+    // could theoretically seal a path on an unlucky roll)
+    let tries = 0;
+    do {
+      GameMap.generate();
+      tries++;
+    } while (tries < 8 && !Path.find(
+      GameMap.startPositions[0].x, GameMap.startPositions[0].y,
+      GameMap.startPositions[1].x, GameMap.startPositions[1].y));
     this.fog = new Uint8Array(GameMap.size * GameMap.size);
 
     // town halls + starting villagers

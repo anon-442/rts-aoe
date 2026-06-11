@@ -223,6 +223,65 @@ const Sprites = (() => {
     return c;
   }
 
+  // animated water tile (3 frames cycled for shimmer)
+  function waterTile(frame) {
+    const ck = 'water' + frame;
+    if (cache[ck]) return cache[ck];
+    const c = mkCanvas(CFG.TILE_W, CFG.TILE_H);
+    const ctx = c.getContext('2d');
+    diamondPath(ctx, 0, 0, CFG.TILE_W, CFG.TILE_H);
+    ctx.fillStyle = '#2c5c92';
+    ctx.fill();
+    ctx.save();
+    diamondPath(ctx, 0, 0, CFG.TILE_W, CFG.TILE_H);
+    ctx.clip();
+    let seed = 31 + frame * 157;
+    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    ctx.fillStyle = '#3a73ae';
+    for (let i = 0; i < 12; i++) ctx.fillRect((rnd() * 58 | 0) & ~1, (rnd() * 28 | 0) & ~1, 8, 2);
+    ctx.fillStyle = '#234a78';
+    for (let i = 0; i < 9; i++) ctx.fillRect((rnd() * 58 | 0) & ~1, (rnd() * 28 | 0) & ~1, 6, 2);
+    ctx.fillStyle = '#8ab8e0'; // sparkles
+    for (let i = 0; i < 5; i++) ctx.fillRect((rnd() * 58 | 0) & ~1, (rnd() * 28 | 0) & ~1, 4, 2);
+    ctx.restore();
+    // darker shoreline
+    diamondPath(ctx, 0, 0, CFG.TILE_W, CFG.TILE_H);
+    ctx.strokeStyle = 'rgba(10,24,46,0.55)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    cache[ck] = c;
+    return c;
+  }
+
+  // impassable mountain peak (2 variants)
+  function mountain(variant) {
+    const ck = 'mtn' + variant;
+    if (cache[ck]) return cache[ck];
+    const c = mkCanvas(56, 60);
+    const p = chunk(c.getContext('2d'));
+    const o = '#1d2026', d = '#4a525c', m = '#5e6670', l = '#737d88', s = '#e8edf4';
+    // silhouette outline
+    p(2, 16, 24, 12, o);
+    p(6, 8, 16, 10, o);
+    p(10, 3, 8, 7, o);
+    // rock body
+    p(3, 17, 22, 10, d);
+    p(7, 9, 14, 9, m);
+    p(11, 4, 6, 6, m);
+    // lit north-west faces
+    p(11, 5, 3, 5, l); p(8, 10, 5, 7, l); p(5, 18, 6, 7, l);
+    // crags
+    p(14, 12, 1, 8, d); p(18, 15, 1, 9, d); p(9, 20, 1, 6, '#3c434c');
+    // snow cap
+    p(11, 3, 6, 2, s); p(12, 5, 3, 2, s); p(15, 6, 2, 1, s);
+    if (variant === 1) {
+      p(20, 12, 4, 4, m); p(21, 10, 2, 2, m); p(21, 10, 2, 1, s); // secondary peak
+    }
+    p(2, 26, 24, 2, '#3c434c'); // rocky base
+    cache[ck] = c;
+    return c;
+  }
+
   // small ground decorations scattered on tiles
   function decal(kind) {
     const ck = 'dec' + kind;
@@ -621,5 +680,5 @@ const Sprites = (() => {
     return c;
   }
 
-  return { unit, flag, grassTile, decal, tree, stump, goldMine, berryBush, building, icon, diamondPath, PX };
+  return { unit, flag, grassTile, waterTile, mountain, decal, tree, stump, goldMine, berryBush, building, icon, diamondPath, PX };
 })();
