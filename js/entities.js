@@ -407,7 +407,7 @@ class Building {
         if (this.progress >= this.def.buildTime) {
           this.done = true;
           this.hp = this.maxHp;
-          if (this.owner === 0) UI.toast(this.def.name + ' completed');
+          if (this.owner === Game.localPlayer) UI.toast(this.def.name + ' completed');
         }
       }
       this._builders = 0;
@@ -473,11 +473,11 @@ class Building {
     const stat = unitStat(p.civ, key);
     if (this.queue.length >= 8) return false;
     if (Game.popUsed(this.owner) + stat.pop > CFG.POP_CAP) {
-      if (this.owner === 0) UI.toast('Population cap reached');
+      if (this.owner === Game.localPlayer) UI.toast('Population cap reached');
       return false;
     }
     if (!Game.canAfford(this.owner, stat.cost)) {
-      if (this.owner === 0) UI.toast('Not enough resources');
+      if (this.owner === Game.localPlayer) UI.toast('Not enough resources');
       return false;
     }
     Game.pay(this.owner, stat.cost);

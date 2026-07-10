@@ -57,10 +57,10 @@ const Input = {
   },
 
   selectedOwnUnits() {
-    return [...this.selection].filter(e => e instanceof Unit && e.owner === 0 && !e.dead);
+    return [...this.selection].filter(e => e instanceof Unit && e.owner === Game.localPlayer && !e.dead);
   },
   selectedOwnBuilding() {
-    const b = [...this.selection].find(e => e instanceof Building && e.owner === 0 && !e.dead);
+    const b = [...this.selection].find(e => e instanceof Building && e.owner === Game.localPlayer && !e.dead);
     return b || null;
   },
 
@@ -77,7 +77,7 @@ const Input = {
     if (e.button === 0) {
       if (this.placeMode) {
         if (this.placeMode.ok) {
-          const b = Game.placeBuilding(0, this.placeMode.key, this.placeMode.tx, this.placeMode.ty);
+          const b = Game.placeBuilding(Game.localPlayer, this.placeMode.key, this.placeMode.tx, this.placeMode.ty);
           if (b) {
             for (const v of this.selectedOwnUnits()) {
               if (v.stat.isVillager) v.orderBuild(b);
@@ -130,7 +130,7 @@ const Input = {
       const x0 = Math.min(d.x0, d.x1) / Z, x1 = Math.max(d.x0, d.x1) / Z;
       const y0 = Math.min(d.y0, d.y1) / Z, y1 = Math.max(d.y0, d.y1) / Z;
       for (const u of Game.units) {
-        if (u.owner !== 0 || u.dead) continue;
+        if (u.owner !== Game.localPlayer || u.dead) continue;
         const s = Renderer.worldToScreen(u.x, u.y);
         if (s.x >= x0 && s.x <= x1 && s.y >= y0 - 16 && s.y <= y1 + 8) this.selection.add(u);
       }
@@ -165,7 +165,7 @@ const Input = {
         UI.toast('Villager rally point set');
       } else {
         // one shared rally for ALL military production
-        Game.players[0].rally = { x: w.x, y: w.y };
+        Game.players[Game.localPlayer].rally = { x: w.x, y: w.y };
         UI.toast('Army rally point set (all military buildings)');
       }
     }
@@ -184,7 +184,7 @@ const Input = {
       UI.toast(Game.paused ? 'PAUSED — press P to resume' : 'Resumed');
     }
     if (k === 'h') { // jump to town hall
-      const tc = Game.townCenter(0);
+      const tc = Game.townCenter(Game.localPlayer);
       if (tc) this.centerOn(tc.cx, tc.cy);
     }
     if (k === '+' || k === '=') {

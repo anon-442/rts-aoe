@@ -18,50 +18,81 @@ const Game = {
   over: false,
   winner: -1,
   paused: false,
+  localPlayer: 0,   // which player index is "me" on this machine (guest = 1)
+  isOnline: false,  // true in an online match (disables the AI)
+  isHost: false,    // in an online match, is this machine the authoritative host
+  seed: 0,          // map seed (shared between online players)
 
-  init(playerCiv, difficulty) {
-    const diff = DIFFICULTIES[difficulty];
-    const civKeys = Object.keys(CIVS);
-    const botCiv = civKeys[(Math.random() * civKeys.length) | 0];
+  // Find a seed whose two bases can reach each other (water/mountains could
+  // seal a path on an unlucky roll). Returns the winning seed.
+  _findConnectedSeed() {
+    let seed = 1;
+    for (let t = 0; t < 20; t++) {
+      seed = (Math.random() * 4294967296) >>> 0 || 1;
+      GameMap.generate(seed);
+      if (Path.find(
+        GameMap.startPositions[0].x, GameMap.startPositions[0].y,
+        GameMap.startPositions[1].x, GameMap.startPositions[1].y)) return seed;
+    }
+    return seed; // give up after 20 tries, use the last
+  },
 
-    this.players = [
-      { civ: playerCiv, res: Object.assign({}, CFG.START_RES), gatherMult: 1, isBot: false, rally: null },
-      { civ: botCiv, res: Object.assign({}, CFG.START_RES), gatherMult: diff.gatherMult, isBot: true, rally: null },
-    ];
-    this.players[1].res.food += diff.bonusRes;
-    this.players[1].res.wood += diff.bonusRes;
-    this.players[1].res.gold += diff.bonusRes / 2 | 0;
+  // Build the world deterministically from a seed. civs = [player0, player1].
+  _start(seed, civs, opts) {
+    this.localPlayer = opts.localPlayer || 0;
+    this.isOnline = !!opts.online;
+    this.isHost = !!opts.isHost;
+    this.seed = seed >>> 0;
+
+    this.players = civs.map((civ) => ({
+      civ, res: Object.assign({}, CFG.START_RES), gatherMult: 1, isBot: false, rally: null,
+    }));
 
     this.units = []; this.buildings = []; this.projectiles = [];
     this.impacts = []; this.stumps = []; this.fx = [];
     this.nextId = 1; this.time = 0; this.over = false; this.winner = -1;
     this.paused = false;
 
-    // regenerate until the two bases can reach each other (lakes/mountains
-    // could theoretically seal a path on an unlucky roll)
-    let tries = 0;
-    do {
-      GameMap.generate();
-      tries++;
-    } while (tries < 8 && !Path.find(
-      GameMap.startPositions[0].x, GameMap.startPositions[0].y,
-      GameMap.startPositions[1].x, GameMap.startPositions[1].y));
+    GameMap.generate(this.seed);
     this.fog = new Uint8Array(GameMap.size * GameMap.size);
 
     // town halls + starting villagers
     for (let p = 0; p < 2; p++) {
       const sp = GameMap.startPositions[p];
-      const tc = new Building(p, 'towncenter', sp.x, sp.y, true);
-      this.buildings.push(tc);
+      this.buildings.push(new Building(p, 'towncenter', sp.x, sp.y, true));
       for (let i = 0; i < CFG.START_VILLAGERS; i++) {
-        const spot = GameMap.findFreeTile(sp.x + 2, sp.y + 2, 5);
+        // deterministic spread so villagers don't stack (matters while paused online)
+        const spot = GameMap.findFreeTile(sp.x + 2 + (i % 2), sp.y + 2 + ((i / 2) | 0), 5);
         this.addUnit(p, 'villager', spot.x + 0.5, spot.y + 0.5);
       }
     }
 
-    AI.init(diff);
     this.computeFog();
     this.started = true;
+  },
+
+  // Single-player vs bot.
+  init(playerCiv, difficulty) {
+    const diff = DIFFICULTIES[difficulty];
+    const civKeys = Object.keys(CIVS);
+    const botCiv = civKeys[(Math.random() * civKeys.length) | 0];
+    const seed = this._findConnectedSeed();
+    this._start(seed, [playerCiv, botCiv], { localPlayer: 0 });
+
+    // bot handicap/bonus tuning
+    const bot = this.players[1];
+    bot.isBot = true;
+    bot.gatherMult = diff.gatherMult;
+    bot.res.food += diff.bonusRes;
+    bot.res.wood += diff.bonusRes;
+    bot.res.gold += diff.bonusRes / 2 | 0;
+    AI.init(diff);
+  },
+
+  // Online 1v1. Host and guest call this with the SAME seed and civs; only
+  // localPlayer differs (host = 0, guest = 1). No AI runs online.
+  initOnline(seed, civs, localPlayer, isHost) {
+    this._start(seed, civs, { localPlayer, online: true, isHost });
   },
 
   townCenter(owner) {
@@ -79,11 +110,11 @@ const Game = {
     const def = BUILDINGS[key];
     const cost = buildingCost(this.players[owner].civ, key);
     if (!GameMap.canPlaceBuilding(x, y, def.size)) {
-      if (owner === 0) UI.toast("Can't build there");
+      if (owner === this.localPlayer) UI.toast("Can't build there");
       return null;
     }
     if (!this.canAfford(owner, cost)) {
-      if (owner === 0) UI.toast('Not enough resources');
+      if (owner === this.localPlayer) UI.toast('Not enough resources');
       return null;
     }
     this.pay(owner, cost);
@@ -123,11 +154,11 @@ const Game = {
     const rates = marketRates(this.players[owner].civ);
     const r = this.players[owner].res;
     if (action === 'sell') {
-      if (r[resKey] < rates.lot) { if (owner === 0) UI.toast('Not enough ' + resKey); return; }
+      if (r[resKey] < rates.lot) { if (owner === this.localPlayer) UI.toast('Not enough ' + resKey); return; }
       r[resKey] -= rates.lot;
       r.gold += rates.sellGets;
     } else {
-      if (r.gold < rates.buyCosts) { if (owner === 0) UI.toast('Not enough gold'); return; }
+      if (r.gold < rates.buyCosts) { if (owner === this.localPlayer) UI.toast('Not enough gold'); return; }
       r.gold -= rates.buyCosts;
       r[resKey] += rates.lot;
     }
@@ -144,7 +175,7 @@ const Game = {
     for (const f of this.fx) f.t -= dt;
 
     resolveUnitCollisions();
-    AI.update(dt);
+    if (!this.isOnline) AI.update(dt);
 
     // sweep the dead
     for (const u of this.units) {
@@ -164,8 +195,8 @@ const Game = {
     if (this.fogT <= 0) { this.fogT = CFG.FOG_REFRESH; this.computeFog(); }
 
     // victory: destroy the enemy Town Hall
-    if (!this.townCenter(1)) { this.over = true; this.winner = 0; UI.showEnd(true); }
-    else if (!this.townCenter(0)) { this.over = true; this.winner = 1; UI.showEnd(false); }
+    if (!this.townCenter(1)) { this.over = true; this.winner = 0; UI.showEnd(this.localPlayer === 0); }
+    else if (!this.townCenter(0)) { this.over = true; this.winner = 1; UI.showEnd(this.localPlayer === 1); }
   },
 
   computeFog() {
@@ -183,10 +214,10 @@ const Game = {
       }
     };
     for (const u of this.units) {
-      if (u.owner === 0 && !u.dead) reveal(u.x, u.y, u.stat.sight);
+      if (u.owner === this.localPlayer && !u.dead) reveal(u.x, u.y, u.stat.sight);
     }
     for (const b of this.buildings) {
-      if (b.owner === 0 && !b.dead) reveal(b.cx, b.cy, b.def.sight || 5);
+      if (b.owner === this.localPlayer && !b.dead) reveal(b.cx, b.cy, b.def.sight || 5);
     }
   },
 

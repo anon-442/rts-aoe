@@ -140,6 +140,11 @@ canvas { image-rendering: pixelated; image-rendering: crisp-edges; }
   padding: 12px 10px; user-select: all; cursor: pointer;
 }
 .lobby-status { font-family: var(--ui-font); font-size: 14px; color: var(--text); min-height: 20px; }
+#lob-start {
+  font-family: inherit; font-size: 15px; color: #0c0c14; background: var(--gold);
+  border: 3px solid #b08f1e; padding: 14px 34px; cursor: pointer;
+}
+#lob-start:hover { background: #f0da7a; }
 
 /* ---------------- HUD ---------------- */
 #topbar {

@@ -6,6 +6,8 @@
   let selectedCiv = 'english';
   let selectedDiff = 'normal';
   let tutorialOn = true;
+  let remoteCiv = null;      // the opponent's civ, learned over the network
+  let netConnected = false;  // data channel open in the current lobby session
 
   function buildMenu() {
     const civRow = document.getElementById('civ-row');
@@ -63,44 +65,68 @@
     setupLobby();
   }
 
-  // ---- Online lobby (Phase 0: establish the peer-to-peer connection) ----
+  // ---- Online lobby (Phase 0: connect · Phase 1: sync the same match) ----
   function setupLobby() {
     const menu = document.getElementById('menu');
     const lobby = document.getElementById('lobby');
     const statusEl = document.getElementById('lob-status');
     const codeEl = document.getElementById('lob-code');
     const input = document.getElementById('lob-input');
+    const startBtn = document.getElementById('lob-start');
     const setStatus = (t) => { statusEl.textContent = t; };
+
+    // the host can launch once the guest is connected and its civ is known
+    const maybeShowStart = () => {
+      if (Net.isHost && netConnected && remoteCiv) {
+        startBtn.classList.remove('hidden');
+        setStatus('Friend connected (' + CIVS[remoteCiv].name + '). Press Start when ready!');
+      }
+    };
 
     Net.on('Status', setStatus);
     Net.on('Ready', (code) => {
       codeEl.textContent = code;
       codeEl.classList.remove('hidden');
-      setStatus('Waiting for your friend to join…');
+      setStatus('Share this code with your friend. Waiting for them to join…');
     });
     Net.on('Open', () => {
-      // Phase 0 milestone — the data channel is live on both sides.
-      setStatus(Net.isHost
-        ? 'Connected! ✓  Your friend is in. (Match start comes next.)'
-        : 'Connected! ✓  You joined the room. (Match start comes next.)');
+      netConnected = true;
+      Net.send({ t: 'civ', civ: selectedCiv }); // tell the other player our civ
+      if (!Net.isHost) setStatus('Connected! ✓  Waiting for the host to start the match…');
+      maybeShowStart();
     });
-    Net.on('Close', () => setStatus('Your friend disconnected.'));
+    Net.on('Message', (msg) => {
+      if (!msg) return;
+      if (msg.t === 'civ') { remoteCiv = msg.civ; maybeShowStart(); }
+      else if (msg.t === 'start') { launchOnline(msg.seed, msg.civs, 1, false); }
+    });
+    Net.on('Close', () => {
+      netConnected = false;
+      startBtn.classList.add('hidden');
+      setStatus('Your friend disconnected.');
+    });
 
     document.getElementById('btn-online').addEventListener('click', () => {
       menu.classList.add('hidden');
       lobby.classList.remove('hidden');
-      setStatus('');
-      codeEl.classList.add('hidden');
-      input.value = '';
+      setStatus(''); codeEl.classList.add('hidden'); startBtn.classList.add('hidden');
+      input.value = ''; remoteCiv = null; netConnected = false;
     });
     document.getElementById('lob-back').addEventListener('click', () => {
       Net.disconnect();
       lobby.classList.add('hidden');
       menu.classList.remove('hidden');
+      startBtn.classList.add('hidden'); remoteCiv = null; netConnected = false;
     });
     document.getElementById('lob-create').addEventListener('click', () => Net.host());
     document.getElementById('lob-join').addEventListener('click', () => Net.join(input.value));
-    // let the friend copy the code with one click
+    startBtn.addEventListener('click', () => {
+      const civs = [selectedCiv, remoteCiv];        // [host, guest]
+      const seed = Game._findConnectedSeed();
+      Net.send({ t: 'start', seed, civs });
+      launchOnline(seed, civs, 0, true);
+    });
+    // let the host copy the code with one click
     codeEl.addEventListener('click', () => {
       if (navigator.clipboard) navigator.clipboard.writeText(codeEl.textContent).catch(() => {});
     });
@@ -110,22 +136,36 @@
     input.addEventListener('keydown', (e) => { if (e.key === 'Enter') Net.join(input.value); });
   }
 
-  function startGame() {
+  // Shared "drop into the game view" used by both single-player and online.
+  function enterGame(matchup) {
     document.getElementById('menu').classList.add('hidden');
+    document.getElementById('lobby').classList.add('hidden');
     document.getElementById('hud').classList.remove('hidden');
     document.getElementById('endscreen').classList.add('hidden');
+    UI.els.matchup.textContent = matchup;
+    Input.selection.clear();
+    const tc = Game.townCenter(Game.localPlayer);
+    if (tc) Input.centerOn(tc.cx, tc.cy);
+    UI.refreshPanel();
+  }
 
+  function startGame() {
     Game.init(selectedCiv, selectedDiff);
     const botCiv = CIVS[Game.players[1].civ].name;
-    UI.els.matchup.textContent = CIVS[selectedCiv].name + ' vs ' + botCiv + ' (Bot · ' +
-      DIFFICULTIES[selectedDiff].name + ')';
-
-    Input.selection.clear();
-    const tc = Game.townCenter(0);
-    Input.centerOn(tc.cx, tc.cy);
-    UI.refreshPanel();
+    enterGame(CIVS[selectedCiv].name + ' vs ' + botCiv + ' (Bot · ' +
+      DIFFICULTIES[selectedDiff].name + ')');
     Tutorial.start(tutorialOn);
     UI.toast('Destroy the enemy Town Hall to win!');
+  }
+
+  // Phase 1: host and guest build the identical map from the shared seed and
+  // each sees its own base. Paused for now — live play arrives in Phase 2.
+  function launchOnline(seed, civs, localPlayer, isHost) {
+    Game.initOnline(seed, civs, localPlayer, isHost);
+    Game.paused = true;
+    const me = CIVS[civs[localPlayer]].name, opp = CIVS[civs[1 - localPlayer]].name;
+    enterGame(me + ' vs ' + opp + ' (Online)');
+    UI.toast('Same map on both sides ✓ — live play comes in Phase 2 (paused for now).');
   }
 
   function resize() {

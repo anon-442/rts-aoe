@@ -36,11 +36,11 @@ const UI = {
 
   update(dt) {
     if (!Game.started) return;
-    const r = Game.players[0].res;
+    const r = Game.players[Game.localPlayer].res;
     this.els.food.textContent = r.food | 0;
     this.els.wood.textContent = r.wood | 0;
     this.els.gold.textContent = r.gold | 0;
-    this.els.pop.textContent = Game.popUsed(0) + '/' + CFG.POP_CAP;
+    this.els.pop.textContent = Game.popUsed(Game.localPlayer) + '/' + CFG.POP_CAP;
     const t = Game.time | 0;
     this.els.time.textContent = ((t / 60) | 0) + ':' + String(t % 60).padStart(2, '0');
 
@@ -97,15 +97,15 @@ const UI = {
         const hp = document.createElement('div');
         hp.className = 'hint';
         hp.textContent = 'HP ' + Math.ceil(u.hp) + '/' + u.stat.hp +
-          (u.owner !== 0 ? '  (enemy)' : '');
+          (u.owner !== Game.localPlayer ? '  (enemy)' : '');
         info.appendChild(hp);
       }
       // villager build menu
-      if (units.some(u => u.owner === 0 && u.stat.isVillager)) {
+      if (units.some(u => u.owner === Game.localPlayer && u.stat.isVillager)) {
         for (const key of BUILD_MENU) {
-          const cost = buildingCost(Game.players[0].civ, key);
+          const cost = buildingCost(Game.players[Game.localPlayer].civ, key);
           this.button(act, BUILDINGS[key].name, costText(cost), () => {
-            if (!Game.canAfford(0, cost)) { this.toast('Not enough resources'); return; }
+            if (!Game.canAfford(Game.localPlayer, cost)) { this.toast('Not enough resources'); return; }
             Input.startPlacement(key);
           });
         }
@@ -116,7 +116,7 @@ const UI = {
     if (bld) {
       const title = document.createElement('div');
       title.className = 'bld-title';
-      title.textContent = bld.def.name + (bld.owner !== 0 ? ' (enemy)' : '');
+      title.textContent = bld.def.name + (bld.owner !== Game.localPlayer ? ' (enemy)' : '');
       info.appendChild(title);
       const hp = document.createElement('div');
       hp.className = 'hint';
@@ -125,19 +125,19 @@ const UI = {
         : 'Under construction — ' + Math.round(100 * bld.progress / bld.def.buildTime) + '%';
       info.appendChild(hp);
 
-      if (bld.owner !== 0) return;
+      if (bld.owner !== Game.localPlayer) return;
 
       // training buttons
       if (bld.done && bld.def.trains) {
         for (const key of bld.def.trains) {
-          const stat = unitStat(Game.players[0].civ, key);
+          const stat = unitStat(Game.players[Game.localPlayer].civ, key);
           this.button(act, stat.name, costText(stat.cost) + ' | pop ' + stat.pop, () => {
             bld.trainUnit(key);
             this.refreshPanel();
           });
         }
         if (bld.queue.length > 0) {
-          const stat = unitStat(Game.players[0].civ, bld.queue[0]);
+          const stat = unitStat(Game.players[Game.localPlayer].civ, bld.queue[0]);
           const q = document.createElement('div');
           q.className = 'hint';
           q.textContent = 'Queue (' + bld.queue.length + '): ' + stat.name + ' ' +
@@ -208,12 +208,12 @@ const UI = {
       mm.fillRect(r.x * S, r.y * S, S, S);
     }
     for (const b of Game.buildings) {
-      if (b.owner !== 0 && !Renderer.buildingExplored(b)) continue;
+      if (b.owner !== Game.localPlayer && !Renderer.buildingExplored(b)) continue;
       mm.fillStyle = TEAM_COLORS[b.owner].main;
       mm.fillRect(b.x * S - 1, b.y * S - 1, b.size * S + 2, b.size * S + 2);
     }
     for (const u of Game.units) {
-      if (u.owner !== 0 && Game.fogAt(u.x, u.y) !== 2) continue;
+      if (u.owner !== Game.localPlayer && Game.fogAt(u.x, u.y) !== 2) continue;
       mm.fillStyle = TEAM_COLORS[u.owner].main;
       mm.fillRect(u.x * S - 1, u.y * S - 1, 2.5, 2.5);
     }

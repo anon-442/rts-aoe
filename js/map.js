@@ -2,7 +2,19 @@
 // AGE OF PIXELS — map generation & tile queries
 // Point-symmetric map: every resource near player 0's corner is
 // mirrored for player 1, so both sides start fair.
+// generate(seed) is deterministic: the same seed builds the exact same
+// layout, so online players share a map by exchanging just the seed.
 // ============================================================
+
+// small seeded PRNG (mulberry32) — replaces Math.random in generation
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
 
 const GameMap = {
   size: CFG.MAP_SIZE,
@@ -19,7 +31,9 @@ const GameMap = {
   isBlocked(x, y) { return !this.inBounds(x, y) || this.blocked[this.idx(x, y)] === 1; },
   resourceAt(x, y) { return this.resGrid[this.idx(x, y)]; },
 
-  generate() {
+  generate(seed) {
+    const rand = mulberry32((seed >>> 0) || 1);
+    this.seed = seed >>> 0;
     const N = this.size;
     this.terrainVariant = new Uint8Array(N * N);
     this.decor = new Uint8Array(N * N);   // 0 none, 1 flowers, 2 grass tuft, 3 pebbles
@@ -35,10 +49,10 @@ const GameMap = {
       for (let x = 0; x < N; x++) {
         const n = Math.sin(x * 0.31 + 1.7) + Math.cos(y * 0.27 + 0.5) +
                   Math.sin((x + y) * 0.13) + Math.sin(x * 0.71 + y * 0.53) * 0.5;
-        let shade = Math.round((n + 3) / 6 * 3 + (Math.random() - 0.5) * 0.7);
+        let shade = Math.round((n + 3) / 6 * 3 + (rand() - 0.5) * 0.7);
         shade = Math.max(0, Math.min(3, shade));
-        this.terrainVariant[this.idx(x, y)] = shade * 2 + ((Math.random() * 2) | 0); // 0..7
-        const r = Math.random();
+        this.terrainVariant[this.idx(x, y)] = shade * 2 + ((rand() * 2) | 0); // 0..7
+        const r = rand();
         this.decor[this.idx(x, y)] = r < 0.045 ? 1 : r < 0.10 ? 2 : r < 0.13 ? 3 : 0;
       }
     }
@@ -117,8 +131,8 @@ const GameMap = {
     };
     // lake body in the west corner (mirrored to the east corner)
     for (let i = 0; i < 6; i++) {
-      const lx = 6 + ((Math.random() * 5) | 0), ly = 37 + ((Math.random() * 5) | 0);
-      const r = 1.4 + Math.random() * 1.4;
+      const lx = 6 + ((rand() * 5) | 0), ly = 37 + ((rand() * 5) | 0);
+      const r = 1.4 + rand() * 1.4;
       for (let y = Math.floor(ly - r); y <= Math.ceil(ly + r); y++) {
         for (let x = Math.floor(lx - r); x <= Math.ceil(lx + r); x++) {
           if ((x - lx) * (x - lx) + (y - ly) * (y - ly) <= r * r) stampWater(x, y);
@@ -132,7 +146,7 @@ const GameMap = {
       stampWater(rx, ry);
       stampWater(rx, ry + 1);
       rx += 1;
-      if (Math.random() < 0.5) ry -= 1;
+      if (rand() < 0.5) ry -= 1;
     }
 
     // --- mountain ranges (impassable, mirrored) ---
@@ -149,16 +163,16 @@ const GameMap = {
       let mx = mcx, my = mcy;
       for (let i = 0; i < count; i++) {
         stampMountain(mx, my);
-        mx += ((Math.random() * 3) | 0) - 1;
-        my += (Math.random() * 2) | 0;
+        mx += ((rand() * 3) | 0) - 1;
+        my += (rand() * 2) | 0;
       }
     }
 
     // --- forests: a few blobs per half, mirrored ---
     const blob = (cx, cy, count) => {
       for (let i = 0; i < count; i++) {
-        const x = cx + ((Math.random() * 7) | 0) - 3;
-        const y = cy + ((Math.random() * 7) | 0) - 3;
+        const x = cx + ((rand() * 7) | 0) - 3;
+        const y = cy + ((rand() * 7) | 0) - 3;
         placeTreeSym(x, y);
       }
     };
@@ -177,7 +191,7 @@ const GameMap = {
 
     // --- scattered lone trees, mirrored ---
     for (let i = 0; i < 26; i++) {
-      const x = (Math.random() * N) | 0, y = (Math.random() * (N / 2)) | 0;
+      const x = (rand() * N) | 0, y = (rand() * (N / 2)) | 0;
       placeTreeSym(x, y);
     }
   },

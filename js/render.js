@@ -163,11 +163,11 @@ const Renderer = {
     }
     for (const b of Game.buildings) {
       if (b.key === 'farm') continue;
-      if (b.owner !== 0 && !this.buildingExplored(b)) continue;
+      if (b.owner !== Game.localPlayer && !this.buildingExplored(b)) continue;
       items.push({ depth: b.x + b.y + 2 * b.size - 1, kind: 'bld', e: b });
     }
     for (const u of Game.units) {
-      if (u.owner !== 0 && Game.fogAt(u.x, u.y) !== 2) continue;
+      if (u.owner !== Game.localPlayer && Game.fogAt(u.x, u.y) !== 2) continue;
       items.push({ depth: u.x + u.y, kind: 'unit', e: u });
     }
     items.sort((a, b) => a.depth - b.depth);
@@ -259,13 +259,14 @@ const Renderer = {
       this.drawBuildingBar(b, s.x, s.y + 8);
     }
     // rally flag: Town Hall has its own (villagers), troops share one
-    if (Input.selection.has(b) && b.owner === 0 && b.def.trains) {
-      const rally = b.key === 'towncenter' ? b.rally : Game.players[0].rally;
+    if (Input.selection.has(b) && b.owner === Game.localPlayer && b.def.trains) {
+      const rally = b.key === 'towncenter' ? b.rally : Game.players[Game.localPlayer].rally;
       if (rally) {
         const rs = this.worldToScreen(rally.x, rally.y);
+        const tcol = TEAM_COLORS[Game.localPlayer];
         ctx.fillStyle = '#3a3a4a'; ctx.fillRect(rs.x, rs.y - 14, 2, 14);
-        ctx.fillStyle = TEAM_COLORS[0].main; ctx.fillRect(rs.x + 2, rs.y - 14, 8, 5);
-        ctx.fillStyle = TEAM_COLORS[0].dark; ctx.fillRect(rs.x + 2, rs.y - 10, 6, 1);
+        ctx.fillStyle = tcol.main; ctx.fillRect(rs.x + 2, rs.y - 14, 8, 5);
+        ctx.fillStyle = tcol.dark; ctx.fillRect(rs.x + 2, rs.y - 10, 6, 1);
       }
     }
   },
@@ -321,7 +322,7 @@ const Renderer = {
 
     for (const u of Game.units) {
       if (u.dead) continue;
-      if (u.owner !== 0 && Game.fogAt(u.x, u.y) !== 2) continue;
+      if (u.owner !== Game.localPlayer && Game.fogAt(u.x, u.y) !== 2) continue;
       const s = this.worldToScreen(u.x, u.y);
       const img = Sprites.unit(u.key, u.owner, false, 0);
       if (test(s.x - img.width / 2, s.y - img.height + 4, img.width, img.height + 4)) {
@@ -330,7 +331,7 @@ const Renderer = {
     }
     for (const b of Game.buildings) {
       if (b.dead) continue;
-      if (b.owner !== 0 && !this.buildingExplored(b)) continue;
+      if (b.owner !== Game.localPlayer && !this.buildingExplored(b)) continue;
       const spr = Sprites.building(b.key, b.owner);
       let rx, ry;
       if (spr.flat) {
@@ -500,7 +501,7 @@ const Renderer = {
       }
     }
     pm.ok = ok;
-    const spr = Sprites.building(pm.key, 0);
+    const spr = Sprites.building(pm.key, Game.localPlayer);
     const sC = this.worldToScreen(tx + def.size / 2, ty + def.size / 2);
     const sT = this.worldToScreen(tx, ty);
 
