@@ -77,13 +77,12 @@ const Input = {
     if (e.button === 0) {
       if (this.placeMode) {
         if (this.placeMode.ok) {
-          const b = Game.placeBuilding(Game.localPlayer, this.placeMode.key, this.placeMode.tx, this.placeMode.ty);
-          if (b) {
-            for (const v of this.selectedOwnUnits()) {
-              if (v.stat.isVillager) v.orderBuild(b);
-            }
-            if (!e.shiftKey) this.placeMode = null;
-          }
+          const builders = this.selectedOwnUnits().filter(v => v.stat.isVillager).map(v => v.id);
+          Commands.issue({
+            c: 'place', key: this.placeMode.key,
+            tx: this.placeMode.tx, ty: this.placeMode.ty, ids: builders,
+          });
+          if (!e.shiftKey) this.placeMode = null;
         } else {
           UI.toast("Can't build there");
         }
@@ -154,18 +153,20 @@ const Input = {
 
     const units = this.selectedOwnUnits();
     if (units.length > 0) {
-      dispatchCommand(units, w.x, w.y, Renderer.pickEntity(e.clientX, e.clientY));
+      const picked = Renderer.pickEntity(e.clientX, e.clientY);
+      const pick = picked ? { id: picked.e.id, kind: picked.kind } : null;
+      Commands.issue({ c: 'order', ids: units.map(u => u.id), x: w.x, y: w.y, pick });
       return;
     }
     // rally point for a selected production building
     const b = this.selectedOwnBuilding();
     if (b && b.def.trains) {
       if (b.key === 'towncenter') {
-        b.rally = { x: w.x, y: w.y };
+        Commands.issue({ c: 'rally', town: true, id: b.id, x: w.x, y: w.y });
         UI.toast('Villager rally point set');
       } else {
         // one shared rally for ALL military production
-        Game.players[Game.localPlayer].rally = { x: w.x, y: w.y };
+        Commands.issue({ c: 'rally', town: false, x: w.x, y: w.y });
         UI.toast('Army rally point set (all military buildings)');
       }
     }

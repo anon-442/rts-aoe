@@ -127,6 +127,13 @@ const Game = {
     return this.buildings.find(b => b.owner === owner && b.key === 'towncenter' && !b.dead);
   },
 
+  // lookup a unit or building by its (network-consistent) id
+  entityById(id) {
+    for (const u of this.units) if (u.id === id) return u;
+    for (const b of this.buildings) if (b.id === id) return b;
+    return null;
+  },
+
   addUnit(owner, key, x, y) {
     const u = new Unit(owner, key, x, y);
     this.units.push(u);

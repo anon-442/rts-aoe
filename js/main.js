@@ -100,6 +100,7 @@
       if (msg.t === 'civ') { remoteCiv = msg.civ; maybeShowStart(); }
       else if (msg.t === 'start') { launchOnline(msg.seed, msg.civs, 1, false); }
       else if (msg.t === 'state') { Sync.apply(msg); }              // guest: world update
+      else if (msg.t === 'cmd' && Game.isHost) { Commands.exec(msg.cmd, 1); } // host: run guest order
       else if (msg.t === 'res') { GameMap.removeById(msg.id); }     // guest: node exhausted
       else if (msg.t === 'over' && !Game.over) {                    // guest: match ended
         Game.over = true; UI.showEnd(msg.winner === Game.localPlayer);

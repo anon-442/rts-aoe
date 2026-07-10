@@ -132,7 +132,7 @@ const UI = {
         for (const key of bld.def.trains) {
           const stat = unitStat(Game.players[Game.localPlayer].civ, key);
           this.button(act, stat.name, costText(stat.cost) + ' | pop ' + stat.pop, () => {
-            bld.trainUnit(key);
+            Commands.issue({ c: 'train', id: bld.id, key });
             this.refreshPanel();
           });
         }
