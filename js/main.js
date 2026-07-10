@@ -181,17 +181,46 @@
     c.height = window.innerHeight;
   }
 
-  let last = performance.now();
+  // ---- simulation step (driven by the background-proof ticker below) ----
+  let simLast = performance.now();
+  function stepSim() {
+    const now = performance.now();
+    let dt = (now - simLast) / 1000;
+    simLast = now;
+    if (dt > 0.1) dt = 0.1;              // clamp big catch-up gaps
+    if (!Game.started || Game.over) return;
+    if (Game.isGuest) {
+      Game.updateGuest(dt);             // guest: interpolate host state, no sim
+    } else {
+      Game.update(dt);                  // host / single-player: authoritative sim
+      if (Game.isHost) Sync.hostTick(dt);
+    }
+  }
+
+  // Background windows freeze requestAnimationFrame, which would stall the
+  // host's simulation whenever its window isn't focused (e.g. two windows on
+  // one PC). A Web Worker timer keeps firing regardless of focus, so we step
+  // the sim from there and let rAF handle only rendering. Everything still
+  // runs on the main thread — the worker just posts ticks.
+  let simWorker = null;
+  function startTicker() {
+    try {
+      const src = 'let h=0;onmessage=function(e){clearInterval(h);' +
+        'if(e.data!=="stop")h=setInterval(function(){postMessage(0)},e.data);};';
+      simWorker = new Worker(URL.createObjectURL(new Blob([src], { type: 'application/javascript' })));
+      simWorker.onmessage = stepSim;
+      simWorker.postMessage(16);         // ~60 ticks/sec, even in the background
+    } catch (err) {
+      setInterval(stepSim, 16);          // fallback (throttled in bg, but works)
+    }
+  }
+
+  // ---- render loop (rAF): visuals + local input only; sim runs on the ticker ----
+  let rLast = performance.now();
   function frame(now) {
-    const dt = Math.min(0.05, (now - last) / 1000);
-    last = now;
+    const dt = Math.min(0.05, (now - rLast) / 1000);
+    rLast = now;
     if (Game.started) {
-      if (Game.isGuest) {
-        Game.updateGuest(dt);          // guest: interpolate host state, no sim
-      } else {
-        Game.update(dt);               // host / single-player: authoritative sim
-        if (Game.isHost) Sync.hostTick(dt);
-      }
       Input.update(dt);
       UI.update(dt);
       Tutorial.update(dt);
@@ -209,6 +238,7 @@
     UI.init();
     Tutorial.init();
     buildMenu();
+    startTicker();
     requestAnimationFrame(frame);
   });
 })();
