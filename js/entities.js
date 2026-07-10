@@ -28,10 +28,12 @@ class Unit {
     this.lunge = 0;            // attack animation timer
     this.anchor = null;        // position to return to after auto-chase
     this.dead = false;
+    this.stuckT = 0;           // time spent not progressing toward the goal
+    this._lgd = null;          // last measured distance-to-goal (net of collisions)
   }
 
   get radius() { return this.stat.radius; }
-  get isMilitary() { return this.key !== 'villager'; }
+  get isMilitary() { return this.key !== 'villager' && this.key !== 'tradecart'; }
 
   // ---- orders ----
   orderMove(x, y) {
@@ -80,6 +82,7 @@ class Unit {
   setPath(x, y) {
     this.goal = { x, y };
     this.path = Path.find(this.x | 0, this.y | 0, x | 0, y | 0);
+    this.stuckT = 0; this._lgd = null;
   }
 
   // ---- per-frame update ----
@@ -95,6 +98,7 @@ class Unit {
       case 'return': this.updateReturn(dt); break;
       case 'build': this.updateBuild(dt); break;
       case 'farm': this.updateFarm(dt); break;
+      case 'trade': this.updateTrade(dt); break;
     }
   }
 
@@ -253,6 +257,60 @@ class Unit {
     while (f.foodT >= 1) { f.foodT -= 1; Game.players[this.owner].res.food += 1; }
   }
 
+  // ---- trade cart: auto-shuttle gold between a Market and the Town Hall ----
+  startTrade(market) {
+    this.state = 'trade';
+    this.tradeHome = market;                         // the Market it belongs to
+    this.tradeDest = this.findTradePartner(true);    // the Town Hall it delivers to
+    this.tradeTo = 'dest';
+    this.recalcTradeGold();
+    if (this.tradeDest) this.setPath(this.tradeDest.cx, this.tradeDest.cy);
+  }
+  // dropoff=true → nearest own Town Hall; false → nearest own Market
+  findTradePartner(dropoff) {
+    let best = null, bd = 1e9;
+    for (const b of Game.buildings) {
+      if (b.owner !== this.owner || b.dead || !b.done) continue;
+      if (dropoff ? !b.def.dropoff : !b.def.market) continue;
+      const d = dist(this.x, this.y, b.cx, b.cy);
+      if (d < bd) { bd = d; best = b; }
+    }
+    return best;
+  }
+  recalcTradeGold() {
+    if (!this.tradeHome || !this.tradeDest) { this.tradeGold = 0; return; }
+    let g = TRADE.base + TRADE.perTile *
+      dist(this.tradeHome.cx, this.tradeHome.cy, this.tradeDest.cx, this.tradeDest.cy);
+    if (Game.players[this.owner].civ === 'french') g *= 1.2; // French trade perk
+    this.tradeGold = Math.max(1, Math.round(g));
+  }
+  updateTrade(dt) {
+    // endpoints may have been destroyed — find replacements
+    if (!this.tradeHome || this.tradeHome.dead || !this.tradeHome.done) {
+      this.tradeHome = this.findTradePartner(false); this.path = null; this.recalcTradeGold();
+    }
+    if (!this.tradeDest || this.tradeDest.dead || !this.tradeDest.done) {
+      this.tradeDest = this.findTradePartner(true); this.path = null; this.recalcTradeGold();
+    }
+    const target = this.tradeTo === 'dest' ? this.tradeDest : this.tradeHome;
+    if (!target) return; // no valid route right now — wait in place
+    if (!this.path) this.setPath(target.cx, target.cy);
+    this.followPath(dt);
+    // only credit a trip on true arrival (never on a blocked-path give-up)
+    const near = dist(this.x, this.y, target.cx, target.cy) < target.size / 2 + 0.9;
+    if (near) {
+      this.path = null;
+      if (this.tradeTo === 'dest') {                 // delivered a load → earn gold
+        Game.players[this.owner].res.gold += this.tradeGold;
+        Game.addFx('gold', this.x, this.y - 0.2, 0.6);
+        this.tradeTo = 'home';
+      } else {                                       // picked up at the Market → head out
+        this.recalcTradeGold();
+        this.tradeTo = 'dest';
+      }
+    }
+  }
+
   // returns true when the path is finished
   followPath(dt) {
     if (!this.path || this.path.length === 0) {
@@ -265,6 +323,21 @@ class Unit {
       if (this.goal) this.path = Path.find(this.x | 0, this.y | 0, this.goal.x | 0, this.goal.y | 0);
       if (!this.path) return true;
       return false;
+    }
+    // stuck detection: collisions with other units can shove us back and
+    // deadlock a crowd. measure NET progress toward the goal across frames.
+    if (this.goal) {
+      const gd = dist(this.x, this.y, this.goal.x, this.goal.y);
+      if (this._lgd !== null && gd > this._lgd - 0.02) this.stuckT += dt;
+      else this.stuckT = 0;
+      this._lgd = gd;
+      if (this.stuckT > 1.3) {
+        this.stuckT = 0; this._lgd = null;
+        if (gd < 2.2) { this.path = null; return true; } // close enough, give up gracefully
+        this.path = Path.find(this.x | 0, this.y | 0, this.goal.x | 0, this.goal.y | 0);
+        if (!this.path) return true;
+        return false;
+      }
     }
     const dx = wp.x - this.x, dy = wp.y - this.y;
     const d = Math.hypot(dx, dy);
@@ -363,10 +436,14 @@ class Building {
           const spot = GameMap.findFreeTile(this.x + this.size, this.y + this.size, 6);
           if (spot) {
             const u = Game.addUnit(this.owner, key, spot.x + 0.5, spot.y + 0.5);
-            // villagers follow the Town Hall's own rally; all troops share
-            // one army rally point per player
-            const rally = this.key === 'towncenter' ? this.rally : Game.players[this.owner].rally;
-            if (rally) dispatchCommand([u], rally.x, rally.y);
+            if (u.stat.isTrade) {
+              u.startTrade(this); // trade carts auto-shuttle to the Town Hall
+            } else {
+              // villagers follow the Town Hall's own rally; all troops share
+              // one army rally point per player
+              const rally = this.key === 'towncenter' ? this.rally : Game.players[this.owner].rally;
+              if (rally) dispatchCommand([u], rally.x, rally.y);
+            }
           }
         }
         // if pop-capped, wait (trainT stays at max)

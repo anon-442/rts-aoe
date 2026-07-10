@@ -136,6 +136,20 @@ const Sprites = (() => {
       'obBBBBBBBBBBbo..',
       '.oo.oo..oo.oo...',
     ],
+    // covered merchant wagon loaded with gold
+    tradecart: [
+      '.....ooooo.....',
+      '....oWWWWWo....',
+      '...oWwWwWwWo...',
+      '..ooooooooooo..',
+      '..oBYYYYYYYBo..',
+      '..oBYyYyYyYBo..',
+      '..oBBBBBBBBBo..',
+      '..oobbbbbbboo..',
+      '...oGo...oGo...',
+      '..oGGo...oGGo..',
+      '...oo.....oo...',
+    ],
   };
 
   // Walk animation: frame 1 mirrors the leg rows (alternate stride)
@@ -684,6 +698,16 @@ const Sprites = (() => {
       p(2, 22, 6, 1, '#c8a47c'); p(2, 24, 6, 1, '#8a6a3e'); p(4, 22, 1, 6, '#8a6a3e');
       p(1, 27, 48, 1, '#3a3024');
       out = { img: c, ax: 52, ay: 60, flagX: 8, flagY: 14 };
+    }
+
+    else if (key === 'wall') {
+      make(56, 44);
+      // low crenellated stone rampart segment
+      crenel(3, 8, 22);
+      stone(3, 10, 22, 9, '#808690');
+      p(10, 13, 2, 4, '#241a10'); p(19, 13, 2, 4, '#241a10'); // arrow slits
+      p(2, 18, 24, 1, '#3a4048'); // base shadow
+      out = { img: c, ax: 28, ay: 40, flagX: 22, flagY: 6 };
     }
 
     // crisp silhouette outline on standing buildings (farms stay flat)

@@ -52,7 +52,16 @@ const UNITS = {
     rate: 4.0, speed: 1.15, sight: 8, pop: 3, trainTime: 16, radius: 0.4,
     projectile: 'stone', aoe: 1.1,
   },
+  tradecart: {
+    name: 'Trade Cart', cost: { wood: 100 }, hp: 90, atk: 0, range: 0,
+    rate: 1, speed: 2.0, sight: 4, pop: 1, trainTime: 12, radius: 0.34,
+    isTrade: true, // shuttles gold between a Market and the Town Hall
+  },
 };
+
+// Trade-cart gold per delivery = base + perTile * distance(Market, Town Hall).
+// Placing your Market far from the Town Hall pays more per trip.
+const TRADE = { base: 5, perTile: 1.3 };
 
 // Damage multipliers: BONUS[attackerKey][targetKey]
 const BONUS = {
@@ -97,12 +106,16 @@ const BUILDINGS = {
   },
   market: {
     name: 'Market', size: 2, hp: 600, cost: { wood: 125 }, buildTime: 16,
-    market: true, sight: 5,
+    market: true, trains: ['tradecart'], sight: 5,
+  },
+  wall: {
+    name: 'Stone Wall', size: 1, hp: 1500, cost: { wood: 15 }, buildTime: 4,
+    sight: 2, wall: true, // cheap, tanky, blocks movement — chain shift-click to build a line
   },
 };
 
 // Buildings a villager can place (Town Hall excluded — one per player)
-const BUILD_MENU = ['farm', 'barracks', 'stable', 'workshop', 'tower', 'market'];
+const BUILD_MENU = ['farm', 'barracks', 'stable', 'workshop', 'tower', 'market', 'wall'];
 
 // ---------------- Market ----------------
 // Trade 100 of a resource against gold, both ways.

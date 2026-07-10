@@ -144,25 +144,23 @@ const UI = {
             Math.round(100 * bld.trainT / stat.trainTime) + '%';
           info.appendChild(q);
         }
-        const rallyHint = document.createElement('div');
-        rallyHint.className = 'hint dim';
-        rallyHint.textContent = bld.key === 'towncenter'
-          ? 'Right-click ground to set the villager rally point'
-          : 'Right-click ground to set the army rally point (shared by all military buildings)';
-        info.appendChild(rallyHint);
+        if (!bld.def.market) {
+          const rallyHint = document.createElement('div');
+          rallyHint.className = 'hint dim';
+          rallyHint.textContent = bld.key === 'towncenter'
+            ? 'Right-click ground to set the villager rally point'
+            : 'Right-click ground to set the army rally point (shared by all military buildings)';
+          info.appendChild(rallyHint);
+        }
       }
 
-      // market
+      // market — trade carts shuttle gold to the Town Hall automatically
       if (bld.done && bld.def.market) {
-        const rates = marketRates(Game.players[0].civ);
-        this.button(act, 'Sell 100 Wood', '+' + rates.sellGets + ' gold',
-          () => Game.marketTrade(0, 'sell', 'wood'));
-        this.button(act, 'Sell 100 Food', '+' + rates.sellGets + ' gold',
-          () => Game.marketTrade(0, 'sell', 'food'));
-        this.button(act, 'Buy 100 Wood', '-' + rates.buyCosts + ' gold',
-          () => Game.marketTrade(0, 'buy', 'wood'));
-        this.button(act, 'Buy 100 Food', '-' + rates.buyCosts + ' gold',
-          () => Game.marketTrade(0, 'buy', 'food'));
+        const m = document.createElement('div');
+        m.className = 'hint dim';
+        m.textContent = 'Trade Carts auto-carry gold from here to your Town Hall. '
+          + 'The farther the Market, the more gold per trip.';
+        info.appendChild(m);
       }
 
       // farm status
