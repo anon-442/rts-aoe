@@ -60,6 +60,54 @@
     tut.addEventListener('click', () => { tutorialOn = !tutorialOn; renderTut(); });
 
     document.getElementById('btn-play').addEventListener('click', startGame);
+    setupLobby();
+  }
+
+  // ---- Online lobby (Phase 0: establish the peer-to-peer connection) ----
+  function setupLobby() {
+    const menu = document.getElementById('menu');
+    const lobby = document.getElementById('lobby');
+    const statusEl = document.getElementById('lob-status');
+    const codeEl = document.getElementById('lob-code');
+    const input = document.getElementById('lob-input');
+    const setStatus = (t) => { statusEl.textContent = t; };
+
+    Net.on('Status', setStatus);
+    Net.on('Ready', (code) => {
+      codeEl.textContent = code;
+      codeEl.classList.remove('hidden');
+      setStatus('Waiting for your friend to join…');
+    });
+    Net.on('Open', () => {
+      // Phase 0 milestone — the data channel is live on both sides.
+      setStatus(Net.isHost
+        ? 'Connected! ✓  Your friend is in. (Match start comes next.)'
+        : 'Connected! ✓  You joined the room. (Match start comes next.)');
+    });
+    Net.on('Close', () => setStatus('Your friend disconnected.'));
+
+    document.getElementById('btn-online').addEventListener('click', () => {
+      menu.classList.add('hidden');
+      lobby.classList.remove('hidden');
+      setStatus('');
+      codeEl.classList.add('hidden');
+      input.value = '';
+    });
+    document.getElementById('lob-back').addEventListener('click', () => {
+      Net.disconnect();
+      lobby.classList.add('hidden');
+      menu.classList.remove('hidden');
+    });
+    document.getElementById('lob-create').addEventListener('click', () => Net.host());
+    document.getElementById('lob-join').addEventListener('click', () => Net.join(input.value));
+    // let the friend copy the code with one click
+    codeEl.addEventListener('click', () => {
+      if (navigator.clipboard) navigator.clipboard.writeText(codeEl.textContent).catch(() => {});
+    });
+    input.addEventListener('input', () => {
+      input.value = input.value.toUpperCase().replace(/[^0-9A-Z]/g, '');
+    });
+    input.addEventListener('keydown', (e) => { if (e.key === 'Enter') Net.join(input.value); });
   }
 
   function startGame() {

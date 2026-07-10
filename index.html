@@ -21,12 +21,33 @@
     <div id="diff-row"></div>
     <button id="tut-toggle" class="diffbtn">Tutorial: ON</button>
     <button id="btn-play">PLAY vs BOT</button>
-    <p class="soon">1v1 Online — coming soon</p>
+    <button id="btn-online">PLAY ONLINE 1v1</button>
     <p class="howto">
       Destroy the enemy <b>Town Hall</b> to win. Villagers gather <b>food</b>, <b>wood</b>
       and <b>gold</b>, and construct buildings. Train an army at the Barracks, Stable and
       Siege Workshop. Trade at the Market.
     </p>
+  </div>
+
+  <!-- Online lobby -->
+  <div id="lobby" class="hidden">
+    <h1>ONLINE 1v1</h1>
+    <div class="lobby-cols">
+      <div class="lobby-card">
+        <h2>Host a game</h2>
+        <p class="lobby-hint">Create a room, then share the code with your friend.</p>
+        <button id="lob-create">Create room</button>
+        <div id="lob-code" class="code hidden"></div>
+      </div>
+      <div class="lobby-card">
+        <h2>Join a game</h2>
+        <p class="lobby-hint">Type the 5-character code your friend gave you.</p>
+        <input id="lob-input" maxlength="5" placeholder="ABCDE" autocomplete="off" spellcheck="false">
+        <button id="lob-join">Join</button>
+      </div>
+    </div>
+    <p id="lob-status" class="lobby-status"></p>
+    <button id="lob-back" class="diffbtn">Back to menu</button>
   </div>
 
   <!-- In-game HUD -->
@@ -62,6 +83,8 @@
     <button id="btn-again">BACK TO MENU</button>
   </div>
 
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <script src="js/net.js"></script>
   <script src="js/config.js"></script>
   <script src="js/sprites.js"></script>
   <script src="js/map.js"></script>
