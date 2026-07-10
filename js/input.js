@@ -180,7 +180,7 @@ const Input = {
       if (this.placeMode) this.placeMode = null;
       else { this.selection.clear(); UI.refreshPanel(); }
     }
-    if (k === 'p' && !Game.over) {
+    if (k === 'p' && !Game.over && !Game.isOnline) { // no pausing an online match
       Game.paused = !Game.paused;
       UI.toast(Game.paused ? 'PAUSED — press P to resume' : 'Resumed');
     }

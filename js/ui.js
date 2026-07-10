@@ -244,7 +244,14 @@ const UI = {
     setTimeout(() => t.remove(), 2400);
   },
 
-  showEnd(won) {
+  showEnd(won, custom) {
+    if (custom) {                     // non-standard ending (e.g. opponent left)
+      this.els.endtitle.textContent = custom.title;
+      this.els.endtitle.className = custom.win ? 'win' : 'lose';
+      this.els.endmsg.textContent = custom.msg;
+      this.els.end.classList.remove('hidden');
+      return;
+    }
     this.els.endtitle.textContent = won ? 'VICTORY!' : 'DEFEAT';
     this.els.endtitle.className = won ? 'win' : 'lose';
     const t = Game.time | 0;

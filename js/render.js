@@ -463,7 +463,8 @@ const Renderer = {
       const s = this.worldToScreen(p.x, p.y);
       if (p.type === 'arrow') {
         const t = p.target;
-        const ts = t ? this.worldToScreen(entityX(t), entityY(t)) : s;
+        const ts = t ? this.worldToScreen(entityX(t), entityY(t))
+          : this.worldToScreen(p.tx != null ? p.tx : p.x, p.ty != null ? p.ty : p.y);
         const ang = Math.atan2(ts.y - s.y, ts.x - s.x);
         ctx.save();
         ctx.translate(s.x, s.y - 10);

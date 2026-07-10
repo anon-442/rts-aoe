@@ -28,6 +28,17 @@ const Sync = (() => {
         Math.round(b.hp), b.done ? 1 : 0, +b.progress.toFixed(2),
         b.queue.slice(), b.rally ? [+b.rally.x.toFixed(2), +b.rally.y.toFixed(2)] : 0,
       ]),
+      // projectiles are cosmetic on the guest — send position + aim point
+      proj: g.projectiles.map(p => {
+        const stone = p.type === 'stone';
+        const live = p.target && !p.target.dead;
+        const ax = stone ? p.tx : (live ? entityX(p.target) : p.x);
+        const ay = stone ? p.ty : (live ? entityY(p.target) : p.y);
+        return [stone ? 1 : 0,
+          Math.round(p.x * 100), Math.round(p.y * 100),
+          Math.round(ax * 100), Math.round(ay * 100),
+          Math.round(p.startX * 100), Math.round(p.startY * 100)];
+      }),
     };
   }
 
@@ -83,7 +94,15 @@ const Sync = (() => {
       b.dead = true; Input.selection.delete(b);
     }
     g.buildings = g.buildings.filter(b => !b.dead);
+
+    // projectiles: render-only puppets, interpolated toward their aim point
+    g.projectiles = (s.proj || []).map(a => ({
+      type: a[0] ? 'stone' : 'arrow',
+      x: a[1] / 100, y: a[2] / 100, tx: a[3] / 100, ty: a[4] / 100,
+      startX: a[5] / 100, startY: a[6] / 100,
+      speed: a[0] ? 5 : 12, target: null,
+    }));
   }
 
-  return { serialize, hostTick, apply, SNAP_HZ };
+  return { serialize, hostTick, apply };
 })();

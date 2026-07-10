@@ -109,6 +109,15 @@ const Game = {
       u.y += (u.ty - u.y) * k;
       if (u._netMoving) u.animT += dt;
     }
+    // move projectiles toward their aim so they fly smoothly between snapshots
+    for (const p of this.projectiles) {
+      const d = Math.hypot(p.tx - p.x, p.ty - p.y);
+      if (d > 0.01) {
+        const step = Math.min(d, p.speed * dt);
+        p.x += (p.tx - p.x) / d * step;
+        p.y += (p.ty - p.y) / d * step;
+      }
+    }
     for (const im of this.impacts) im.t -= dt;
     for (const f of this.fx) f.t -= dt;
     this.impacts = this.impacts.filter(im => im.t > 0);

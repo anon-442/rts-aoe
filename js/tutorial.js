@@ -33,7 +33,7 @@ const Tutorial = {
       check: () => Game.units.some(u => u.owner === 0 && u.isMilitary),
     },
     {
-      text: 'Know your counters: <b>Archers</b> beat infantry · <b>Infantry</b> beat knights · <b>Knights</b> beat archers & siege · <b>Rams</b> shrug off arrows and crush buildings. The <b>Market</b> trades resources for gold.',
+      text: 'Know your counters: <b>Archers</b> beat infantry · <b>Infantry</b> beat knights · <b>Knights</b> beat archers & siege · <b>Rams</b> shrug off arrows and crush buildings. Build a <b>Market</b> and train <b>Trade Carts</b> for passive gold.',
     },
     {
       text: '<b>Victory</b>: destroy the enemy Town Hall before they destroy yours. Scout with the minimap, defend with towers. Good luck, lord!',

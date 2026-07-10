@@ -109,7 +109,13 @@
     Net.on('Close', () => {
       netConnected = false;
       startBtn.classList.add('hidden');
-      setStatus('Your friend disconnected.');
+      if (Game.started && !Game.over) {          // dropped mid-match
+        Game.over = true;
+        UI.showEnd(true, { win: true, title: 'OPPONENT LEFT',
+          msg: 'Your friend disconnected — the match ended.' });
+      } else {
+        setStatus('Your friend disconnected.');  // still in the lobby
+      }
     });
 
     document.getElementById('btn-online').addEventListener('click', () => {
