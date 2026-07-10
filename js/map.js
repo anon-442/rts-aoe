@@ -198,6 +198,8 @@ const GameMap = {
 
   // Called when a resource is exhausted
   removeResource(r) {
+    // online host: tell the guest this node is gone (ids match — same seed)
+    if (Game.isOnline && Game.isHost) Net.send({ t: 'res', id: r.id });
     const i = this.resources.indexOf(r);
     if (i >= 0) this.resources.splice(i, 1);
     this.resGrid[this.idx(r.x, r.y)] = undefined;
@@ -209,6 +211,12 @@ const GameMap = {
       Game.stumps.push({ x: r.x, y: r.y });
       if (Game.stumps.length > 60) Game.stumps.shift();
     }
+  },
+
+  // guest: remove a resource the host reported as exhausted
+  removeById(id) {
+    const r = this.resources.find(x => x.id === id);
+    if (r) this.removeResource(r);
   },
 
   // Find the nearest resource of a type around (x, y), within maxDist

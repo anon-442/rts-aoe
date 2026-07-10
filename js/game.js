@@ -95,6 +95,34 @@ const Game = {
     this._start(seed, civs, { localPlayer, online: true, isHost });
   },
 
+  get isGuest() { return this.isOnline && !this.isHost; },
+
+  // guest per-frame: no simulation — just smooth toward networked targets,
+  // decay effects, and recompute our own fog. State comes from the host.
+  updateGuest(dt) {
+    if (this.over) return;
+    this.time += dt; // smoothed between snapshots; snapped on each state msg
+    const k = Math.min(1, dt * 12);
+    for (const u of this.units) {
+      if (u.tx === undefined) continue;
+      u.x += (u.tx - u.x) * k;
+      u.y += (u.ty - u.y) * k;
+      if (u._netMoving) u.animT += dt;
+    }
+    for (const im of this.impacts) im.t -= dt;
+    for (const f of this.fx) f.t -= dt;
+    this.impacts = this.impacts.filter(im => im.t > 0);
+    this.fx = this.fx.filter(f => f.t > 0);
+    this.fogT -= dt;
+    if (this.fogT <= 0) { this.fogT = CFG.FOG_REFRESH; this.computeFog(); }
+  },
+
+  _endMatch(winner) {
+    this.over = true; this.winner = winner;
+    if (this.isOnline && this.isHost) Net.send({ t: 'over', winner });
+    UI.showEnd(winner === this.localPlayer);
+  },
+
   townCenter(owner) {
     return this.buildings.find(b => b.owner === owner && b.key === 'towncenter' && !b.dead);
   },
@@ -195,8 +223,8 @@ const Game = {
     if (this.fogT <= 0) { this.fogT = CFG.FOG_REFRESH; this.computeFog(); }
 
     // victory: destroy the enemy Town Hall
-    if (!this.townCenter(1)) { this.over = true; this.winner = 0; UI.showEnd(this.localPlayer === 0); }
-    else if (!this.townCenter(0)) { this.over = true; this.winner = 1; UI.showEnd(this.localPlayer === 1); }
+    if (!this.townCenter(1)) this._endMatch(0);
+    else if (!this.townCenter(0)) this._endMatch(1);
   },
 
   computeFog() {

@@ -278,8 +278,10 @@ const Renderer = {
   drawUnit(u) {
     const ctx = this.ctx;
     const s = this.worldToScreen(u.x, u.y);
-    // walk cycle: alternate leg frames while a path is active
-    const frame = u.path ? ((u.animT * 7) | 0) % 2 : 0;
+    // walk cycle: alternate leg frames while moving (path locally, or the
+    // host reports movement over the network on the guest)
+    const moving = u.path || u._netMoving;
+    const frame = moving ? ((u.animT * 7) | 0) % 2 : 0;
     const img = Sprites.unit(u.key, u.owner, u.flip, frame);
 
     this.shadow(s.x, s.y + 2, img.width * 0.34, img.width * 0.14, 0.3);
@@ -294,7 +296,7 @@ const Renderer = {
     }
 
     let oy = 0, ox = 0;
-    if (u.path) oy = Math.sin(u.animT * 12) * 1.5;                    // walking bob
+    if (moving) oy = Math.sin(u.animT * 12) * 1.5;                    // walking bob
     else oy = Math.round(Math.sin(this.clock * 1.8 + u.id * 1.3));    // idle breathing
     if (u.lunge > 0) ox = (u.flip ? -1 : 1) * 4;                      // attack lunge
 

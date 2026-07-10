@@ -99,6 +99,11 @@
       if (!msg) return;
       if (msg.t === 'civ') { remoteCiv = msg.civ; maybeShowStart(); }
       else if (msg.t === 'start') { launchOnline(msg.seed, msg.civs, 1, false); }
+      else if (msg.t === 'state') { Sync.apply(msg); }              // guest: world update
+      else if (msg.t === 'res') { GameMap.removeById(msg.id); }     // guest: node exhausted
+      else if (msg.t === 'over' && !Game.over) {                    // guest: match ended
+        Game.over = true; UI.showEnd(msg.winner === Game.localPlayer);
+      }
     });
     Net.on('Close', () => {
       netConnected = false;
@@ -158,14 +163,15 @@
     UI.toast('Destroy the enemy Town Hall to win!');
   }
 
-  // Phase 1: host and guest build the identical map from the shared seed and
-  // each sees its own base. Paused for now — live play arrives in Phase 2.
+  // Online: host and guest build the identical map from the shared seed.
+  // The host simulates and streams state; the guest applies it (Phase 2a).
   function launchOnline(seed, civs, localPlayer, isHost) {
     Game.initOnline(seed, civs, localPlayer, isHost);
-    Game.paused = true;
     const me = CIVS[civs[localPlayer]].name, opp = CIVS[civs[1 - localPlayer]].name;
     enterGame(me + ' vs ' + opp + ' (Online)');
-    UI.toast('Same map on both sides ✓ — live play comes in Phase 2 (paused for now).');
+    UI.toast(isHost
+      ? 'Match live! Your friend can watch — their controls come next (Phase 2b).'
+      : 'Watching the live match — your controls arrive next (Phase 2b).');
   }
 
   function resize() {
@@ -179,7 +185,12 @@
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
     if (Game.started) {
-      Game.update(dt);
+      if (Game.isGuest) {
+        Game.updateGuest(dt);          // guest: interpolate host state, no sim
+      } else {
+        Game.update(dt);               // host / single-player: authoritative sim
+        if (Game.isHost) Sync.hostTick(dt);
+      }
       Input.update(dt);
       UI.update(dt);
       Tutorial.update(dt);
